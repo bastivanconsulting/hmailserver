@@ -42,8 +42,8 @@ is_book: false
             <td valign="top">The MySQL server</td>
         </tr>
         <tr>
-            <td valign="top">/PHPWebAdmin</td>
-            <td valign="top">The PHP web administration interface for hMailServer.</td>
+            <td valign="top">/Web</td>
+            <td valign="top">The web interface, if it is installed.</td>
         </tr>
         <tr>
             <td valign="top">/Temp</td>

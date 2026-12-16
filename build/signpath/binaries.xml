@@ -17,6 +17,8 @@
         <include path="DBSetupQuick.exe" />
         <include path="DBUpdater.exe" />
         <include path="DataDirectorySynchronizer.exe" />
+        <include path="hMailWeb.exe" />
+        <include path="hMailWeb.dll" />
         <for-each>
           <authenticode-sign description="hMail V2" description-url="https://github.com/bastivanconsulting/hmailserver" />
         </for-each>

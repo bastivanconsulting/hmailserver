@@ -164,7 +164,7 @@ For example, if one of Hotmails servers tries to deliver an email to your server
 If someone tries to send you an email and you they get this error, take one of the following actions:</p>
 
 - Notify the administrator of the server sending the email that they have not specified the correct host name in the HELO command.
-- Disable the "Check host in the HELO command" option in the spam protection settings using hMailServer Administrator or PHPWebAdmin. This option is disabled by default.
+- Disable the "Check host in the HELO command" option in the spam protection settings using hMailServer Administrator. This option is disabled by default.
 - In the spam protection settings, select that hMailServer should deliver spam messages, but modify the message headers. Also select to modify the message subject. Then the email will be delivered, but the subject will be prepended with [SPAM].
 
 ### 550 The SRS address is malformed.<br>550 The SRS address has an invalid hash.<br>550 The SRS address has expired.<br>550 No SRS secret has been configured.

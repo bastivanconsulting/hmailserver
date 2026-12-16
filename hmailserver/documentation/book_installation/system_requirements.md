@@ -101,9 +101,9 @@ Notice that hMailServer is only tested with production releases of database engi
 
 If you plan to use the hMailServer password changer plugin or auto-reply plug-in with SquirrelMail, you will need SquirrelMail 1.4.7 or later.
 
-### Web administration
+### Web interface
 
-If you plan to use PHPWebAdmin to manage your hMailServer installation via a web browser, you need to run a web server where support for PHP is available.
+The [web interface](?page=reference_webinterface) requires Windows Server and the ASP.NET Core Runtime 10. It does not need a web server.
 
 ### Incompatible software
 

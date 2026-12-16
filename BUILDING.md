@@ -187,7 +187,9 @@ Visual Studio must be started with _Run as Administrator_.
    This will build the hMailServer server-part (hMailServer.exe)
 3. Compile the solution hmailserver\source\Tools\hMailServer Tools.sln.
    This will build hMailServer related tools, such as hMailServer Administrator and hMailServer DB Setup.
-4. Compile hmailserver\installation\hMailServer64.iss (using InnoSetup)
+4. Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File build\build-web.ps1`.
+   This will build the web interface. It needs the .NET SDK 10 or later.
+5. Compile hmailserver\installation\hMailServer64.iss (using InnoSetup)
    This will build the hMailServer installation program.
 
    The installer ships the Visual C++ runtime beside hMailServer.exe. Point the environment
@@ -202,6 +204,18 @@ Running in Debug
 ----------------
 
 If you want to run hMailServer in debug mode in Visual Studio, add the command argument /debug. You find this setting in the Project properties, under Configuration Properties -> Debugging.
+
+Running the web interface
+-------------------------
+
+The web interface is in hmailserver\source\Web\hMailWeb. It only runs on Windows Server, unless it's
+told otherwise. Start it on a developer machine from that folder with:
+
+   ```
+   dotnet run -- --hMail:AllowWorkstation=true
+   ```
+
+Then open http://127.0.0.1:8085. The pages are plain HTML, CSS and JavaScript in wwwroot, and need no build step.
 
 Running tests
 -------------

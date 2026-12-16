@@ -20,3 +20,14 @@ updates:
       actions:
         patterns:
           - '*'
+
+  # The web interface can be reached from Internet, and reads messages from strangers with
+  # these packages.
+  - package-ecosystem: nuget
+    directory: /hmailserver/source/Web/hMailWeb
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'Web'
+    labels:
+      - dependencies

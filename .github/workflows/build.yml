@@ -505,7 +505,7 @@ jobs:
           PRODUCT_VERSION: ${{ steps.product.outputs.version }}
           PRODUCT_BUILD: ${{ steps.product.outputs.build }}
         run: |
-          # Writes Version.h, the WebAdmin version check and the version and output file name
+          # Writes Version.h, and the version and output file name
           # in section_setup_64.iss, so it has to run before the server is compiled.
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File build\Set-Version.ps1 $env:PRODUCT_VERSION $env:PRODUCT_BUILD
           if ($LASTEXITCODE -ne 0) { throw "Set-Version.ps1 failed with exit code $LASTEXITCODE" }
@@ -537,6 +537,13 @@ jobs:
           & $msbuild @arguments
           if ($LASTEXITCODE -ne 0) { throw "Building hMailServer Tools.sln failed with exit code $LASTEXITCODE" }
 
+      - name: Build the web interface
+        env:
+          PRODUCT_VERSION: ${{ steps.product.outputs.version }}.${{ steps.product.outputs.build }}
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File build\build-web.ps1 -Version $env:PRODUCT_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "build-web.ps1 failed with exit code $LASTEXITCODE" }
+
       # Signed here, before Inno Setup packs them: SignPath cannot open an Inno Setup
       # installer, so it can only sign what goes into it beforehand.
       - name: Stage hMail V2's own binaries for signing
@@ -555,7 +562,9 @@ jobs:
               'hmailserver\source\Tools\DBSetup\Bin\x64\Release\DBSetup.exe',
               'hmailserver\source\Tools\DBSetupQuick\bin\x64\Release\DBSetupQuick.exe',
               'hmailserver\source\Tools\DBUpdater\Bin\x64\Release\DBUpdater.exe',
-              'hmailserver\source\Tools\DataDirectorySynchronizer\Bin\x64\Release\DataDirectorySynchronizer.exe'
+              'hmailserver\source\Tools\DataDirectorySynchronizer\Bin\x64\Release\DataDirectorySynchronizer.exe',
+              'hmailserver\source\Web\hMailWeb\bin\Release\net10.0\publish\hMailWeb.exe',
+              'hmailserver\source\Web\hMailWeb\bin\Release\net10.0\publish\hMailWeb.dll'
           )
 
           $stage = Join-Path $env:RUNNER_TEMP 'unsigned-binaries\Bin'
@@ -627,7 +636,8 @@ jobs:
               'hmailserver\source\Tools\DBSetupQuick\bin\x64\Release',
               'hmailserver\source\Tools\DBUpdater\Bin\x64\Release',
               'hmailserver\source\Tools\DataDirectorySynchronizer\Bin\x64\Release',
-              'hmailserver\source\Tools\Shared\bin\x64\Release'
+              'hmailserver\source\Tools\Shared\bin\x64\Release',
+              'hmailserver\source\Web\hMailWeb\bin\Release\net10.0\publish'
           )
 
           # Named one by one rather than globbed: these folders also hold PDBs for things the

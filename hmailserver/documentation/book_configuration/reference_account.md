@@ -35,7 +35,7 @@ is_book: false
 ### Administration level
 
 <div class="indented">
-<div class="indented">The administration level setting lets you define which parts of the server a user should have access to. This setting is primarily used by PHPWebAdmin.</div>
+<div class="indented">The administration level setting lets you define which parts of the server a user should have access to. This setting is used by the <a href="?page=reference_webinterface">web interface</a>.</div>
 <div class="indented">
 <ul>
     <li>User - The user can change settings which applies to his own account. For example, he can change his password, his out-of-office message and forwarding settings. The user can't increase the maximum size of his own account, and he can't modify the active directory settings</li>

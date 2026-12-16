@@ -41,6 +41,8 @@ An email server has to communicate with other systems. This is what hMail V2 con
 | [Let's Encrypt](https://letsencrypt.org/privacy/) | Only after the administrator has requested a certificate and accepted the terms, and then to renew it. The host names and the IP address of the server are sent, and the host names become public. |
 | `mail.hmailserver.com` | Only when the administrator runs the diagnostics, to test the outgoing port 25. Another server can be entered. |
 
+The web interface only connects to the mail server. When a user asks for the pictures of a message, the web browser of the user gets them from the servers which the sender has chosen.
+
 The Help buttons open the documentation in the web browser.
 
 Messages, accounts and logs are stored on the server where hMail V2 is installed. The organization which runs the server is responsible for them.

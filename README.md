@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>The open source email server for Windows.</strong><br>
-  SMTP, IMAP and POP3, on one server or in a cluster.
+  Mail, calendar and contacts on your own server: SMTP, IMAP, POP3, webmail and ActiveSync.
 </p>
 
 <p align="center">
@@ -38,6 +38,18 @@
 
 ## Features
 
+### Web interface
+
+| | |
+|---|---|
+| **Webmail** | Read, write and search mail in the browser, on computers and phones, in English and French. Pictures which report back to the sender are blocked. |
+| **Calendar** | Day, week and month, with events which repeat. Invitations work with other calendar programs. |
+| **Contacts** | Suggested while you write a message. |
+| **ActiveSync** | Mail, calendar and contacts on phones and tablets. Off by default: [read about the patents](hmailserver/documentation/book_configuration/reference_activesync.md) first. |
+| **Administration** | Domains, accounts, aliases, distribution lists, the delivery queue and the status of the server. |
+
+The web interface is optional, and requires Windows Server. It replaces the former PHP WebAdmin.
+
 ### Availability
 
 | | |
@@ -64,7 +76,6 @@
 | **Rate limiting** | Limits of your choice for SMTP connections, messages and recipients, per IP address and per account. |
 | **Security check** | A page which compares the settings with what is recommended, and opens the page where each of them is changed. |
 | **Protected secrets** | Saved administrator passwords are protected by Windows, and private keys can only be read by administrators and the service. |
-| **WebAdmin** | Cross-site scripting fixed, and a safer session cookie. |
 
 ### Administration
 
@@ -77,8 +88,10 @@
 
 The data in the pictures is made up.
 
-| IP and DNS check | Automatic backup |
+| Webmail | Calendar |
 |:---:|:---:|
+| <img src=".github/images/web-mail.png" alt="The webmail, in French"> | <img src=".github/images/web-calendar.png" alt="The calendar, in French"> |
+| **IP and DNS check** | **Automatic backup** |
 | <img src=".github/images/administrator-ip-dns-check.png" alt="The IP and DNS check, in French"> | <img src=".github/images/administrator-automatic-backup.png" alt="The settings of the automatic backup, in French"> |
 | **Cluster** | **Service addresses** |
 | <img src=".github/images/administrator-cluster.png" alt="The servers of a cluster, in French"> | <img src=".github/images/administrator-service-addresses.png" alt="The service addresses of a domain, in French"> |
@@ -89,6 +102,11 @@ The data in the pictures is made up.
 
 - Windows Server 2016, 2019, 2022 or 2025, or Windows 10 version 1607 or later, 64-bit
 - .NET Framework 4.8, which is included in Windows Server 2022 and 2025
+- For the web interface: Windows Server and the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0)
+
+### Web interface
+
+Choose *Mail server with web interface* in the setup program, and open `https://` followed by the name of the server. Replace the self-signed certificate before others use it. [Read more](hmailserver/documentation/book_configuration/reference_webinterface.md)
 
 ### Certificates from Let's Encrypt
 
@@ -96,7 +114,7 @@ Open *Security*, *SSL certificates*, add a certificate and choose *Let's Encrypt
 
 ### Service addresses
 
-They are created when a domain is added in Administrator. For a domain which already exists, open its *Service addresses* tab and choose *Create the addresses*. Addresses which are already in use are not changed. WebAdmin does not create them.
+They are created when a domain is added in Administrator. For a domain which already exists, open its *Service addresses* tab and choose *Create the addresses*. Addresses which are already in use are not changed. The web interface does not create them.
 
 ### Automatic backups
 
@@ -124,6 +142,7 @@ The Windows service, the COM API, the folders and the program files are still na
 
 Some things to know before upgrading:
 
+- WebAdmin, which was written in PHP, is no longer included. Delete the copy on your web server and the folder *PHPWebAdmin*, since they get no more updates. The web interface replaces it for the most common tasks.
 - A server which supports nothing newer than TLS 1.1 gets its mail without encryption when *STARTTLS (Optional)* is used, and no mail at all when *STARTTLS (Required)* is used.
 - The rate limits are on by default, with 500 messages per hour and account. Raise the limit if an account sends newsletters.
 - The IP and DNS check is on by default, and contacts `checkip.amazonaws.com` and some blacklists. Enter 0 hours to turn it off.
@@ -133,6 +152,9 @@ Some things to know before upgrading:
 | Part | State |
 |---|---|
 | Server on PostgreSQL | Sending, receiving, backups and the cluster have been tested on one computer. |
+| Webmail, calendar, contacts | Tested with a server on the same computer, and in one browser. |
+| ActiveSync | Only tested with a simulated phone, not with real devices. |
+| Installation of the web interface on Windows Server, and its administration pages | Not tested. |
 | MySQL, MariaDB, SQL Server and SQL Server Compact | The upgrade to the database version of this release has not been tested. |
 | Cluster on separate computers | Not tested. |
 | Copies to FTP with TLS, and to a commercial S3 provider | Not tested. SFTP, FTP without TLS and a local S3 server have been. |

@@ -21,6 +21,5 @@ Below are some tips that can be useful if you run into problems with hMailServer
 - [My Outlook crashes or gives an error message](?page=ts_outlook_crashes)
 - [Someone seems to be sending spam through my server](?page=ts_server_used_for_spam)
 - [hMailServer can't connect to the database](?page=ts_connect_to_database)
-- [PHPWebAdmin does not work](?page=ts_setup_phpwebadmin)
 
 ###  

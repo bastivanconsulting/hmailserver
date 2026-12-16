@@ -44,7 +44,24 @@ source/
   Migration/          # Unpublished tools for migrating from other mail servers
   Server/             # The hMailServer service — main C++ codebase
   Tools/              # C# GUI tools (Administrator, DBSetup, etc.)
+  Web/                # Web interface: webmail, calendar, contacts, administration and ActiveSync
 ```
+
+---
+
+## `source/Web/hMailWeb/` — The Web Interface
+
+ASP.NET Core (net10.0), a Windows service of its own. It is a client of the mail server: mail, events and contacts go through IMAP and SMTP, and the administration through the COM API with the credentials of the user. It never opens the database. See `documentation/book_configuration/reference_webinterface.md`.
+
+| Sub-folder | Purpose |
+|---|---|
+| `Mail/` | Sessions, folders and messages, and the sanitizing of HTML |
+| `Items/` | Events and contacts, which are messages in two IMAP folders |
+| `Admin/` | Administration through COM |
+| `ActiveSync/` | The protocol of phones and tablets |
+| `wwwroot/` | The pages, without a framework or build step. Texts are in `js/texts.js`, in English and French |
+
+The content security policy allows no inline scripts or style sheets.
 
 ---
 
@@ -158,6 +175,7 @@ The automated test suite.
 test/
   RegressionTests/    # Integration test suite (C#, talks to a live running server via COM)
   VolumeTests/        # Long-running volume tests (200 000 messages, 100 MB messages, ...)
+  WebTests/           # Tests of the web interface and ActiveSync (Python, talks to a running hMailWeb)
   VMTestRunner.Console/ # Runs the regression tests in Hyper-V virtual machines
 ```
 
@@ -225,6 +243,7 @@ Vendored third-party C++ libraries checked directly into the repository. Large e
 |---|---|
 | `hMailServer.exe` (the service) | `source/Server/hMailServer/hMailServer.sln` |
 | Admin tools | `source/Tools/hMailServer Tools.sln` |
+| Web interface | `source/Web/hMailWeb/hMailWeb.csproj`, published by `build/build-web.ps1` |
 | Installer | `installation/hMailServer64.iss` (InnoSetup) |
 
 **External dependencies** (not in repo): OpenSSL, Boost, PostgreSQL (libpq), MariaDB Connector/C (libmariadb), curl with libssh2. Set `%hMailServerLibs%` to the parent directory where these are built. See `BUILDING.md` for step-by-step build instructions.

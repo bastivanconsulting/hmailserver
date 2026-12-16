@@ -7,6 +7,10 @@ var
   g_pageDBType: TWizardPage;
   g_bUseInternal : Boolean;
 
+  g_pageWeb : TInputQueryWizardPage;
+  g_iWebPort : Integer;
+  g_bNewWebInterface : Boolean;
+
   rdoUseInternal : TRadioButton;
   rdoUseExternal : TRadioButton;
 
@@ -384,12 +388,50 @@ begin
 	
 end;
 
+function IsWindowsServer() : Boolean;
+var
+   Version : TWindowsVersion;
+begin
+   GetWindowsVersionEx(Version);
+   Result := Version.ProductType <> VER_NT_WORKSTATION;
+end;
+
+// The runtime isn't part of the setup program, so that Windows Update keeps it up to date.
+function IsAspNetCoreInstalled() : Boolean;
+var
+   FindRec : TFindRec;
+begin
+   Result := FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.AspNetCore.App\10.*'), FindRec);
+   if (Result) then
+      FindClose(FindRec);
+end;
+
+// The settings are kept when the web interface is removed or updated.
+function HasWebSettings() : Boolean;
+begin
+   Result := FileExists(ExpandConstant('{commonappdata}\hMailServer\Web\appsettings.json'));
+end;
+
+// An existing installation may use another port than the one in g_iWebPort.
+function IsNewWebInterface() : Boolean;
+begin
+   Result := g_bNewWebInterface;
+end;
+
+function GetWebUrl(Param: String) : String;
+begin
+   Result := 'https://localhost:' + IntToStr(g_iWebPort) + '/';
+end;
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
    Result := false;
 
    if (WizardSilent() = false) then
    begin
+     if (PageID = g_pageWeb.ID) then
+        Result := (WizardIsComponentSelected('web') = false) or HasWebSettings();
+
 	   // Check if we should skip the password dialog.
 	   if (PageID = g_pageAccessKey.ID) then
 	   begin
@@ -508,6 +550,10 @@ begin
      Font := moreInfoFont;
    end;
 
+   g_pageWeb := CreateInputQueryPage(g_pageDBType.ID, 'Web interface', 'Port of the web interface', 'The web interface is reached with https at this port, which is opened in the firewall of Windows. Choose another port, such as 8443, if a web server such as IIS uses 443.');
+   g_pageWeb.Add('Port:', False);
+   g_pageWeb.Values[0] := IntToStr(g_iWebPort);
+
  	 // Create key page
    g_pageAccessKey := CreateInputQueryPage(wpSelectTasks, 'hMail V2 Security', 'Specify main password','The installation program will now create a hMail V2 user with administration rights. Please enter a password below. You will need this password to be able to manage your hMail V2 installation, so please remember it.');	
 
@@ -545,6 +591,8 @@ begin
    // The password page isn't shown during an unattended installation, and never during
    // an upgrade. /ADMINPASSWORD= makes it possible to supply the password in those cases.
    g_szAdminPassword := ExpandConstant('{param:ADMINPASSWORD}');
+
+   g_iWebPort := StrToIntDef(ExpandConstant('{param:WEBPORT|443}'), 443);
 
    OverrideInstallationFolder();
 
@@ -869,6 +917,22 @@ begin
 
 end;
 
+// Creates the service of the web interface, with a certificate and settings if there are none
+// yet. The mail server works without it, so a failure does not stop the installation.
+procedure InstallWebInterface();
+var
+   ResultCode : Integer;
+begin
+   g_bNewWebInterface := not HasWebSettings();
+
+   if (Exec(ExpandConstant('{app}\Web\hMailWeb.exe'), '/install ' + IntToStr(g_iWebPort), '', SW_HIDE, ewWaitUntilTerminated, ResultCode) = False) or (ResultCode <> 0) then
+   begin
+      Log('hMail V2: hMailWeb.exe /install failed. Result: ' + IntToStr(ResultCode));
+      SuppressibleMsgBox('The web interface could not be started. The mail server works without it.'#13#13
+                         'To see the reason, run "hMailWeb.exe /install" as an administrator in ' + ExpandConstant('{app}\Web') + '.', mbError, MB_OK, IDOK);
+   end;
+end;
+
 // Creates the ProgramData directory used by new installations. Inheritance is turned
 // off so that the permissions are known. Only administrators and the service can read the
 // messages and the settings, while users can open the logs. See the Security page in the
@@ -1025,8 +1089,32 @@ begin
 			Result := false;
 		end;
 	end
+	else if (CurPage = wpSelectComponents) and WizardIsComponentSelected('web') then
+	begin
+		if not WizardIsComponentSelected('server') then
+		begin
+			MsgBox('The web interface must be installed together with the server.', mbError, MB_OK);
+			Result := false;
+		end
+		else if not IsAspNetCoreInstalled() then
+		begin
+			MsgBox('The web interface requires the ASP.NET Core Runtime 10 (x64).'#13#13
+			       'Install it from https://dotnet.microsoft.com/download/dotnet/10.0 and continue, or install hMail V2 without the web interface.', mbError, MB_OK);
+			Result := false;
+		end;
+	end
 	else if CurPage = wpReady then
 	begin
+		// Its files would be locked as well.
+		if StopServiceAndWait('hMailWeb') = false then
+		begin
+			ReportServiceStopFailure('The hMailWeb service could not be stopped. Stop it manually and try again.');
+			Result := false;
+
+			if (WizardSilent() = true) then
+				g_iExitCode := 4;
+		end;
+
 		// Stop hMailServer, if it's running, so that its files aren't locked.
 		if StopServiceAndWait('hMailServer') = false then
 		begin
@@ -1043,6 +1131,21 @@ begin
 
 	if WizardSilent() = false then
 	begin
+		if CurPage = g_pageWeb.ID then
+		begin
+			g_iWebPort := StrToIntDef(Trim(g_pageWeb.Values[0]), 0);
+			if (g_iWebPort < 1) or (g_iWebPort > 65535) then
+			begin
+				MsgBox('The port must be a number between 1 and 65535.', mbError, MB_OK);
+				Result := false;
+			end
+			else if IsPortInUse(g_iWebPort) then
+			begin
+				MsgBox('Another program already uses this port. Choose another one.', mbError, MB_OK);
+				Result := false;
+			end;
+		end;
+
 		if CurPage = g_pageAccessKey.ID then
 		begin
 			// Check that passwords matches.
@@ -1067,6 +1170,11 @@ begin
    if (WizardSilent() = true) and (GetInifile() = '') and WizardIsComponentSelected('server') and (Length(g_szAdminPassword) < 5) then
    begin
       Result := 'An unattended installation requires an administrator password of at least 5 characters. Run the setup program with /ADMINPASSWORD=<password>.';
+      Log('hMail V2: ' + Result);
+   end
+   else if WizardIsComponentSelected('web') and not (WizardIsComponentSelected('server') and IsAspNetCoreInstalled()) then
+   begin
+      Result := 'The web interface requires the server and the ASP.NET Core Runtime 10 (x64).';
       Log('hMail V2: ' + Result);
    end;
 end;
@@ -1095,6 +1203,9 @@ begin
  	  if (WizardIsComponentSelected('server')) then
 	  begin
 	    RunPostInstallTasks();
+
+	    if (WizardIsComponentSelected('web')) then
+	       InstallWebInterface();
 	  end
 	 else
 	 begin
@@ -1118,6 +1229,9 @@ begin
 	// files are removed. Otherwise the running process keeps its files locked.
 	if CurUninstallStep = usUninstall then
 	begin
+		if StopServiceAndWait('hMailWeb') = false then
+			ReportServiceStopFailure('The hMailWeb service could not be stopped. Some files may not be removed until the computer is restarted.');
+
 		if StopServiceAndWait('hMailServer') = false then
 			ReportServiceStopFailure('The hMailServer service could not be stopped. Some files may not be removed until the computer is restarted.');
 	end;

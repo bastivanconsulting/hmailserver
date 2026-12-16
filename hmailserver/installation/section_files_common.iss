@@ -13,7 +13,8 @@ Source: "..\source\DBScripts\*.sql"; DestDir: "{app}\DBScripts";Flags: ignorever
 Source: "..\source\Addons\*.*"; DestDir: "{app}\Addons"; Flags: onlyifdoesntexist recursesubdirs; Excludes: "Events";  Components: server;
 Source: "..\source\Addons\Events\*.*"; DestDir: "{app}\Events"; Flags: onlyifdoesntexist;Components: server;
 
-Source: "..\source\WebAdmin\*.*"; DestDir: "{app}\PHPWebAdmin"; Flags: recursesubdirs; Components: admintools;
+; Published by build\build-web.ps1
+Source: "..\source\Web\hMailWeb\bin\Release\net10.0\publish\*"; DestDir: "{app}\Web"; Excludes: "*.pdb,web.config"; Flags: ignoreversion recursesubdirs; Components: web;
 Source: "setup.ico"; DestDir: "{app}\Bin"; DestName: "hMailV2.ico"; Flags: ignoreversion;
 Source: "..\source\Translations\*"; Excludes: "CVS,.cvsignore,.#*"; DestDir: "{app}\Languages"; Components: server admintools;
 

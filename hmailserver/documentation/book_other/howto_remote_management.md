@@ -8,11 +8,11 @@ is_book: false
 
 # Overview
 
-There are two different common methods to manage a hMailServer installation remotely. The first is to use PHPWebAdmin. PHPWebAdmin is a web based administration package which offers almost the same functionality as hMailServer (editing of rules is not available in PHPWebAdmin). PHPWebAdmin requires a web server with PHP support to run, but it makes it possible to manage your hMailServer installation from anywhere on the Internet. The other method is to install the hMailServer client tools and connect remotely to the hMailServer installation. Due to port blocking in firewalls, this method only works over a LAN or a VPN. Theoretically, it would be possible to open up these ports, but this is not recommended due to security issues this would give.
+There are two different common methods to manage a hMailServer installation remotely. The first is to use the web interface, which has the most common tasks: domains, accounts, aliases, distribution lists and the delivery queue. The other method is to install the hMailServer client tools and connect remotely to the hMailServer installation. Due to port blocking in firewalls, this method only works over a LAN or a VPN. Theoretically, it would be possible to open up these ports, but this is not recommended due to security issues this would give.
 
-## Using PHPWebAdmin
+## Using the web interface
 
-Please see the [installation tutorial for PHPWebAdmin](?page=howto_install_phpwebadmin).
+See [web interface](?page=reference_webinterface).
 
 ## Using hMailServer Administrator
 
