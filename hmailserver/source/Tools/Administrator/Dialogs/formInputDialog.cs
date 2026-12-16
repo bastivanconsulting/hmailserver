@@ -60,6 +60,11 @@ namespace hMailServer.Administrator
          }
       }
 
+      public bool IsPassword
+      {
+         set { textValue.UseSystemPasswordChar = value; }
+      }
+
       private void btnOK_Click(object sender, EventArgs e)
       {
          

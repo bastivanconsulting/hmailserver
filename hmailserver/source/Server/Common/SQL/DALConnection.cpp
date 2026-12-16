@@ -14,6 +14,8 @@
 
 namespace HM
 {
+   std::atomic<bool> DALConnection::fail_fast_(false);
+
    DALConnection::DALConnection(std::shared_ptr<DatabaseSettings> pDatabaseSettings) :
       try_count_(6),
       database_settings_(pDatabaseSettings)
@@ -56,7 +58,7 @@ namespace HM
             return true;
          }
 
-         if (result != DALConnection::DALConnectionProblem)
+         if (result != DALConnection::DALConnectionProblem || fail_fast_)
             break;
 
          // There's been a connection problem. Try to reconnect.

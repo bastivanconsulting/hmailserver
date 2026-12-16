@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <atomic>
+
 namespace HM
 {
    class DatabaseSettings;
@@ -34,6 +36,11 @@ namespace HM
 
       bool Reconnect(String &sErrorMessage);
 
+      // Used while the server is stopped because the database can't be reached. The threads
+      // which wait for the database would otherwise try again for a long time.
+      static void SetFailFast(bool fail_fast) {fail_fast_ = fail_fast; }
+      static bool GetFailFast() {return fail_fast_; }
+
       virtual ConnectionResult Connect(String &sErrorMessage) = 0;
       virtual bool Disconnect() = 0;
       virtual ExecutionResult TryExecute(const SQLCommand &command, String &sErrorMessage, __int64 *iInsertID = 0, int iIgnoreErrors = 0) = 0;
@@ -64,6 +71,8 @@ namespace HM
       std::shared_ptr<DatabaseSettings> database_settings_;
 
    private:
+
+      static std::atomic<bool> fail_fast_;
 
       int try_count_;
    };

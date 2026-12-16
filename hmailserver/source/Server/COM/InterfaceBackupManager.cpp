@@ -6,6 +6,7 @@
 #include "InterfaceBackup.h"
 
 #include "../Common/Application/BackupManager.h"
+#include "../Common/Application/RemoteBackup.h"
 
 #include "COMError.h"
 
@@ -71,3 +72,22 @@ InterfaceBackupManager::LoadBackup(BSTR sXMLFile, IInterfaceBackup **pVal)
    }
 }
 
+STDMETHODIMP InterfaceBackupManager::DecryptBackup(BSTR sFile, BSTR sPassword, BSTR *pVal)
+{
+   return COMError::Guard("InterfaceBackupManager::DecryptBackup", [&]() -> HRESULT
+   {
+      if (!backup_manager_)
+         return GetAccessDenied();
+
+      try
+      {
+         *pVal = HM::RemoteBackup::Decrypt(sFile, sPassword).AllocSysString();
+      }
+      catch (const std::runtime_error &error)
+      {
+         return COMError::GenerateError(HM::String(error.what()));
+      }
+
+      return S_OK;
+   });
+}

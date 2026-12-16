@@ -8,6 +8,7 @@
 #include "InterfaceDomains.h"
 #include "InterfaceDatabase.h"
 #include "InterfaceDiagnostics.h"
+#include "InterfaceDiagnosticResults.h"
 #include "InterfaceStatus.h"
 #include "InterfaceUtilities.h"
 #include "InterfaceRules.h"
@@ -21,6 +22,7 @@
 #include "../Common/Application/IniFileSettings.h"
 
 #include "../Common/Util/ServiceManager.h"
+#include "../Common/Cluster/ClusterManager.h"
 #include "../Common/Util/ServerStatus.h"
 
 #include "../Common/BO/Rules.h"
@@ -500,3 +502,110 @@ STDMETHODIMP InterfaceApplication::get_Diagnostics(IInterfaceDiagnostics **pVal)
    }
 }
 
+STDMETHODIMP InterfaceApplication::get_ClusterEnabled(VARIANT_BOOL *pVal)
+{
+   return COMError::Guard("InterfaceApplication::get_ClusterEnabled", [&]() -> HRESULT
+   {
+      if (!authentication_->GetIsServerAdmin())
+         return authentication_->GetAccessDenied();
+
+      *pVal = HM::ClusterManager::GetSettings().enabled ? VARIANT_TRUE : VARIANT_FALSE;
+      return S_OK;
+   });
+}
+
+STDMETHODIMP InterfaceApplication::get_ClusterNodeName(BSTR *pVal)
+{
+   return COMError::Guard("InterfaceApplication::get_ClusterNodeName", [&]() -> HRESULT
+   {
+      if (!authentication_->GetIsServerAdmin())
+         return authentication_->GetAccessDenied();
+
+      *pVal = HM::ClusterManager::GetSettings().node_name.AllocSysString();
+      return S_OK;
+   });
+}
+
+STDMETHODIMP InterfaceApplication::get_ClusterAddress(BSTR *pVal)
+{
+   return COMError::Guard("InterfaceApplication::get_ClusterAddress", [&]() -> HRESULT
+   {
+      if (!authentication_->GetIsServerAdmin())
+         return authentication_->GetAccessDenied();
+
+      *pVal = HM::ClusterManager::GetSettings().address.AllocSysString();
+      return S_OK;
+   });
+}
+
+STDMETHODIMP InterfaceApplication::get_ClusterPort(long *pVal)
+{
+   return COMError::Guard("InterfaceApplication::get_ClusterPort", [&]() -> HRESULT
+   {
+      if (!authentication_->GetIsServerAdmin())
+         return authentication_->GetAccessDenied();
+
+      *pVal = HM::ClusterManager::GetSettings().port;
+      return S_OK;
+   });
+}
+
+STDMETHODIMP InterfaceApplication::SetCluster(VARIANT_BOOL Enabled, BSTR NodeName, BSTR Address, long Port)
+{
+   return COMError::Guard("InterfaceApplication::SetCluster", [&]() -> HRESULT
+   {
+      if (!authentication_->GetIsServerAdmin())
+         return authentication_->GetAccessDenied();
+
+      HM::ClusterManager::Settings settings;
+      settings.enabled = Enabled == VARIANT_TRUE;
+      settings.node_name = NodeName;
+      settings.address = Address;
+      settings.port = Port;
+
+      HM::String error = HM::ClusterManager::SaveSettings(settings);
+      if (!error.IsEmpty())
+         return COMError::GenerateError(error);
+
+      return S_OK;
+   });
+}
+
+STDMETHODIMP InterfaceApplication::get_ClusterNodes(IInterfaceDiagnosticResults **pVal)
+{
+   return COMError::Guard("InterfaceApplication::get_ClusterNodes", [&]() -> HRESULT
+   {
+      if (!authentication_->GetIsServerAdmin())
+         return authentication_->GetAccessDenied();
+
+      HRESULT hResult = EnsureDatabaseConnectivity_();
+      if (hResult != S_OK)
+         return hResult;
+
+      CComObject<InterfaceDiagnosticResults>* pResult = new CComObject<InterfaceDiagnosticResults>();
+      pResult->SetAuthentication(authentication_);
+      pResult->AttachResults(HM::ClusterManager::Instance()->GetNodes());
+      pResult->AddRef();
+      *pVal = pResult;
+      return S_OK;
+   });
+}
+
+STDMETHODIMP InterfaceApplication::ClusterSwitchOver()
+{
+   return COMError::Guard("InterfaceApplication::ClusterSwitchOver", [&]() -> HRESULT
+   {
+      if (!authentication_->GetIsServerAdmin())
+         return authentication_->GetAccessDenied();
+
+      HRESULT hResult = EnsureDatabaseConnectivity_();
+      if (hResult != S_OK)
+         return hResult;
+
+      HM::String error = HM::ClusterManager::Instance()->SwitchOver();
+      if (!error.IsEmpty())
+         return COMError::GenerateError(error);
+
+      return S_OK;
+   });
+}

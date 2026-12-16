@@ -60,8 +60,9 @@ of the client's family is one such term.
 ## Testing
 
 `Conformance/` holds the openspf.org suite for RFC 7208: 203 cases, all decided
-and all agreeing. It runs in the portable build under the sanitizers and inside
-`hMailServer.exe` through `Utilities.RunTestSuite`, so every CI run executes it.
+and all agreeing. It runs in the portable build under the sanitizers, which GitHub
+Actions does when the portable core has changed, and inside `hMailServer.exe` through
+`Utilities.RunTestSuite`, which has to be run by hand.
 
 The testers beside it cover what the suite does not. Each was found by breaking a
 behaviour and checking whether any case noticed:

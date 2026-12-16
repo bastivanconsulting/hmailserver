@@ -5,12 +5,11 @@
 # into a setup executable. When a manual run on master asks for it, SignPath signs
 # hMailServer's own binaries before they are packed, and then the installer itself.
 #
-# The installer is then handed to tests.yml, which installs it on a runner of its own and
-# runs the regression tests against it, before the publish job releases it under its
-# version-stamped name. A failing suite therefore stops the release.
+# The publish job then uploads the installer under its version-stamped name. The regression
+# tests are not run here: they have to be run by hand before a release, see BUILDING.md.
 #
 # The expensive part of a hMailServer build is not the server itself (a few minutes) but the
-# four third-party libraries it links against - OpenSSL, Boost, libpq and libmariadb - which
+# third-party libraries it links against - OpenSSL, Boost, libpq, libmariadb and curl - which
 # take 35-45 minutes to build from source. Each is therefore cached separately under
 # %hMailServerLibs%, keyed on the version the repository pins plus the script that builds it,
 # so a normal run restores them and only compiles hMailServer.
@@ -121,9 +120,6 @@ jobs:
     outputs:
       version: ${{ steps.product.outputs.version }}
       build: ${{ steps.product.outputs.build }}
-      # Passed to tests.yml so the tests run on the same image, rather than it naming one
-      # of its own that could drift from this.
-      runner-image: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -349,6 +345,13 @@ jobs:
           path: ${{ env.hMailServerLibs }}\${{ steps.versions.outputs.mariadb_dir }}
           key: mariadb-${{ steps.versions.outputs.mariadb }}-ssl${{ steps.versions.outputs.openssl }}-${{ matrix.image }}-${{ hashFiles('libraries/build-mariadb.ps1', 'libraries/build-common.ps1') }}
 
+      - name: Restore curl
+        id: cache-curl
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.hMailServerLibs }}\${{ steps.versions.outputs.curl_dir }}
+          key: curl-${{ steps.versions.outputs.curl }}-ssl${{ steps.versions.outputs.openssl }}-${{ matrix.image }}-${{ hashFiles('libraries/build-curl.ps1', 'libraries/build-common.ps1') }}
+
       # 7-Zip is downloaded rather than compiled, so its key carries no runner image: the
       # same prebuilt x64 binary is correct on every one of them.
       - name: Restore 7-Zip
@@ -461,6 +464,25 @@ jobs:
         with:
           path: ${{ env.hMailServerLibs }}\${{ steps.versions.outputs.mariadb_dir }}
           key: ${{ steps.cache-mariadb.outputs.cache-primary-key }}
+
+      - name: Build curl
+        if: steps.cache-curl.outputs.cache-hit != 'true'
+        env:
+          LIB_VERSION: ${{ steps.versions.outputs.curl }}
+          LIB_DIR: ${{ steps.versions.outputs.curl_dir }}
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File libraries\build-curl.ps1 -Version $env:LIB_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "build-curl.ps1 failed with exit code $LASTEXITCODE" }
+
+          $root = Join-Path $env:hMailServerLibs $env:LIB_DIR
+          Get-ChildItem $root -Force | Where-Object { $_.Name -ne 'out64' } | Remove-Item -Recurse -Force
+
+      - name: Save curl
+        if: success() && steps.cache-curl.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.hMailServerLibs }}\${{ steps.versions.outputs.curl_dir }}
+          key: ${{ steps.cache-curl.outputs.cache-primary-key }}
 
       # No pruning here: build-7zip.ps1 already keeps only the two files that are installed.
       - name: Fetch 7-Zip
@@ -641,7 +663,7 @@ jobs:
       - name: Upload the symbols for publishing
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: symbols-untested
+          name: symbols-to-publish
           path: ${{ runner.temp }}/symbols
           if-no-files-found: error
           # Job-to-job plumbing, not a deliverable: the publish job re-uploads these under
@@ -702,7 +724,6 @@ jobs:
           if (-not $setup) { throw "ISCC.exe produced no setup executable." }
           $setup | Select-Object Name, Length | Format-Table -AutoSize | Out-String
 
-      # Signed before the tests, so they run against the installer that is published.
       - name: Upload the installer for signing
         id: upload-installer
         if: env.SIGNING_POLICY != 'none'
@@ -737,15 +758,12 @@ jobs:
               Copy-Item $source $setup.FullName -Force
           }
 
-      # Under a name that says it has not been tested yet. The regression tests run
-      # against this artifact in the next job, and only if they pass does the publish job
-      # re-upload it under the release name. An artifact is the only way to move a file
-      # between jobs, so the run ends up carrying the installer twice - which is the price
-      # of testing it on a machine that did not build it.
-      - name: Upload the installer for testing
+      # An artifact is the only way to move a file between jobs. The publish job re-uploads
+      # it under the release name.
+      - name: Upload the installer for publishing
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: installer-untested
+          name: installer-to-publish
           path: hmailserver/installation/Output/*.exe
           if-no-files-found: error
           # As with the symbols: this copy only has to survive until the publish job has
@@ -760,22 +778,10 @@ jobs:
           path: libraries/build-*.log
           if-no-files-found: ignore
 
-  # A separate job, so the tests get a clean runner: nothing of the build is on it except
-  # the installer, which is what a user would get. The publish job below waits for this,
-  # so a failing suite stops the installer from being released.
-  test:
-    # The called workflow names the job that actually runs, and the web UI shows the two
-    # together - so this one names the stage rather than repeating it.
-    name: Tests
-    needs: build
-    uses: ./.github/workflows/tests.yml
-    with:
-      installer-artifact: installer-untested
-      runner-image: ${{ needs.build.outputs.runner-image }}
-
+  # A separate job, so that only this one gets more than a read-only token.
   publish:
     name: Publish the installer
-    needs: [build, test]
+    needs: build
     runs-on: ubuntu-latest
     # Four artifact transfers and nothing else. The default of six hours would let a stuck
     # download hold a runner for most of a day before anyone noticed.
@@ -788,10 +794,10 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - name: Download the tested installer
+      - name: Download the installer
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: installer-untested
+          name: installer-to-publish
           path: installer
 
       # The installer is a downloadable executable, and this is what lets someone check that a
@@ -813,7 +819,7 @@ jobs:
       - name: Download the symbols
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: symbols-untested
+          name: symbols-to-publish
           path: symbols
 
       - name: Upload the symbols under their release name

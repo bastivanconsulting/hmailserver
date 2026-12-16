@@ -10,6 +10,15 @@ namespace HM
    {
    public:
       
+      enum Status
+      {
+         Good = 0,
+         Warning = 1,
+         Error = 2,
+         // The check could not be made.
+         Unknown = 3
+      };
+
       DiagnosticResult(String name, String description, bool Success, String Details);
       DiagnosticResult();
 
@@ -17,6 +26,9 @@ namespace HM
       void SetDescription(const String &description) {description_ = description;}
       void SetDetails(const String &details) {details_ = details;}
       void SetSuccess(bool success) {success_ = success;}
+
+      void SetStatus(Status status) {status_ = status;}
+      Status GetStatus() const {return status_;}
 
       String GetName() const 
       {
@@ -43,6 +55,7 @@ namespace HM
       String name_;
       String description_;
       bool success_;
+      Status status_;
       String details_;
 
    };

@@ -42,10 +42,11 @@ namespace HM
    {
       exitCode = 0;
 
-      STARTUPINFO si;
+      STARTUPINFOEX startup_info;
+      STARTUPINFO &si = startup_info.StartupInfo;
       PROCESS_INFORMATION pi;
 
-      ZeroMemory( &si, sizeof(si) );
+      ZeroMemory( &startup_info, sizeof(startup_info) );
       si.cb = sizeof(si);
 
       si.dwFlags = STARTF_USESHOWWINDOW;
@@ -55,12 +56,51 @@ namespace HM
 
       DWORD creationFlags = 0;
 
+      HANDLE input_read = NULL;
+      HANDLE input_write = NULL;
+      std::vector<BYTE> attributes;
+
+      if (!input_.IsEmpty())
+      {
+         SECURITY_ATTRIBUTES inherit = { sizeof(inherit), NULL, TRUE };
+         SIZE_T attributes_size = 0;
+
+         InitializeProcThreadAttributeList(NULL, 1, 0, &attributes_size);
+         attributes.resize(attributes_size);
+         startup_info.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributes.data());
+
+         // Only the pipe is inherited, and none of the sockets and files of the server.
+         DWORD written = 0;
+         bool ready = CreatePipe(&input_read, &input_write, &inherit, 0) &&
+            SetHandleInformation(input_write, HANDLE_FLAG_INHERIT, 0) &&
+            InitializeProcThreadAttributeList(startup_info.lpAttributeList, 1, 0, &attributes_size) &&
+            UpdateProcThreadAttribute(startup_info.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, &input_read, sizeof(input_read), NULL, NULL) &&
+            WriteFile(input_write, input_.c_str(), input_.GetLength(), &written, NULL);
+
+         if (input_write)
+            CloseHandle(input_write);
+
+         if (!ready)
+         {
+            if (input_read)
+               CloseHandle(input_read);
+
+            ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5739, "ProcessLauncher::Launch", Formatter::Format("The input of an external process could not be prepared. Windows error code: {0}", (int) GetLastError()));
+            return false;
+         }
+
+         si.cb = sizeof(startup_info);
+         si.dwFlags |= STARTF_USESTDHANDLES;
+         si.hStdInput = input_read;
+         creationFlags |= EXTENDED_STARTUPINFO_PRESENT;
+      }
+
       // Start the child process. 
       if ( !CreateProcess( NULL,    // No module name (use command line). 
          command_line_.GetBuffer(0), // Command line. 
          NULL,                      // Process handle not inheritable. 
          NULL,                      // Thread handle not inheritable. 
-         FALSE,                     // Set handle inheritance to FALSE. 
+         input_read != NULL,        // Only the standard input is inherited, if it's used. 
          creationFlags,                         // No creation flags. 
          NULL,                      // Use parent's environment block. 
          working_directory_.GetBuffer(0),        // Use parent's starting directory. 
@@ -70,12 +110,24 @@ namespace HM
       {
          String errorMessage = Formatter::Format("There was an error launching external process {0}. Process start failed. Windows error code: {1}", command_line_, (int) GetLastError());
          ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5401, "ProcessLauncher::Launch", errorMessage); 
+
+         if (input_read)
+         {
+            DeleteProcThreadAttributeList(startup_info.lpAttributeList);
+            CloseHandle(input_read);
+         }
          
          return false;
       }
 
       command_line_.ReleaseBuffer();
       working_directory_.ReleaseBuffer();
+
+      if (input_read)
+      {
+         DeleteProcThreadAttributeList(startup_info.lpAttributeList);
+         CloseHandle(input_read);
+      }
 
       DWORD waitResult = 0;
 

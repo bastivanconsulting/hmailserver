@@ -31,7 +31,11 @@ An email server has to communicate with other systems. This is what hMail V2 con
 | Connection | When |
 |---|---|
 | Mail servers, relays and external accounts | To deliver and download messages, as set up by the administrator. |
-| DNS servers | To find the mail servers of recipients, and to check senders with SPF, DKIM and DMARC. The DKIM page also looks up the published key when *Check DNS* is chosen. |
+| DNS servers | To find the mail servers of recipients, and to check senders with SPF, DKIM and DMARC. The IP and DNS check looks up the records of the own domains. The DKIM page also looks up the published key when *Check DNS* is chosen. |
+| `checkip.amazonaws.com` | Every six hours, to find the public IP address of the server for the IP and DNS check. Only this address is seen. It's not contacted if the address is entered, or if the check is turned off. Another service can be set. |
+| DNS blacklists, for the IP and DNS check | Every six hours, to see whether the public IP address of the server is blacklisted. The lists can be changed, and the check can be turned off. |
+| FTP, SFTP or S3 server | To copy the backups, if the administrator has set up such a server. They are encrypted before they are sent. |
+| Other servers of the cluster | To copy messages, certificates and DKIM keys, if the administrator has set up a cluster. The connections are encrypted. |
 | DNS blacklists and SURBL servers | To check the IP addresses of senders and the links in messages, if such lists are turned on. The operator of the list sees what is looked up. |
 | SpamAssassin and ClamAV | To scan messages, if they are turned on and at the address which the administrator enters. |
 | [Let's Encrypt](https://letsencrypt.org/privacy/) | Only after the administrator has requested a certificate and accepted the terms, and then to renew it. The host names and the IP address of the server are sent, and the host names become public. |

@@ -25,6 +25,7 @@
 #include <boost/filesystem.hpp>
 
 #include "BackupManager.h"
+#include "RemoteBackup.h"
 #include "ACLManager.h"
 #include "Reinitializator.h"
 
@@ -55,6 +56,10 @@ namespace HM
          destination_ = destination_.Left(destination_.GetLength() - 1);
 
       backup_mode_ = Configuration::Instance()->GetBackupOptions();
+
+      // Everything has to be in one file to be sent.
+      if (RemoteBackup::GetIsEnabled())
+         backup_mode_ |= Backup::BOCompression;
    }
 
    bool 
@@ -168,7 +173,11 @@ namespace HM
 
       // Compress the XML file
       Compression oComp;
-      oComp.AddFile(sZipFile, sXMLFile);
+      if (!oComp.AddFile(sZipFile, sXMLFile))
+      {
+         errorMessage = "Could not create the backup file.";
+         return false;
+      }
 
       // The backup contains messages, passwords and private keys.
       ProtectBackup_(sZipFile);
@@ -182,8 +191,11 @@ namespace HM
       {
          Logger::Instance()->LogBackup("Compressing message files...");
          
-         if (backup_mode_ & Backup::BOMessages)
-            oComp.AddDirectory(sZipFile, sDataBackupDir + "\\");
+         if (!oComp.AddDirectory(sZipFile, sDataBackupDir + "\\"))
+         {
+            errorMessage = "Could not add the message files to the backup file.";
+            return false;
+         }
 
          // Since the files are now compressed, we can deleted
          // the data backup directory
@@ -193,6 +205,8 @@ namespace HM
             return false;
          }
        }
+
+      backup_file_ = sZipFile;
 
       return true;
    }

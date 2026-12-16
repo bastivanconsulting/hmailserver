@@ -70,6 +70,14 @@ public:
 
    STDMETHOD(get_Rules)(/*[out, retval]*/ IInterfaceRules **pVal);
 
+   STDMETHOD(get_ClusterEnabled)(VARIANT_BOOL *pVal);
+   STDMETHOD(get_ClusterNodeName)(BSTR *pVal);
+   STDMETHOD(get_ClusterAddress)(BSTR *pVal);
+   STDMETHOD(get_ClusterPort)(long *pVal);
+   STDMETHOD(SetCluster)(VARIANT_BOOL Enabled, BSTR NodeName, BSTR Address, long Port);
+   STDMETHOD(get_ClusterNodes)(IInterfaceDiagnosticResults **pVal);
+   STDMETHOD(ClusterSwitchOver)();
+
 private:
    HRESULT EnsureDatabaseConnectivity_();
    std::shared_ptr<HM::COMAuthentication> authentication_;

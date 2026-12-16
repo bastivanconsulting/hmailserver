@@ -4,6 +4,7 @@
 using System;
 using System.IO;
 using System.Windows.Forms;
+using hMailServer.Administrator.Controls;
 using hMailServer.Administrator.Utilities;
 using System.Runtime.InteropServices;
 using hMailServer.Shared;
@@ -13,10 +14,18 @@ namespace hMailServer.Administrator
     public partial class ucBackup : UserControl, ISettingsControl
     {
         private hMailServer.Backup _backup;
+        private readonly AutomaticBackupTab _automaticTab;
 
         public ucBackup()
         {
             InitializeComponent();
+
+            var tabPageAutomatic = new TabPage("Automatic") {UseVisualStyleBackColor = true, AutoScroll = true};
+            // Insert does not work before the control is shown.
+            tabControl.TabPages.Remove(tabPage2);
+            tabControl.TabPages.Add(tabPageAutomatic);
+            tabControl.TabPages.Add(tabPage2);
+            _automaticTab = new AutomaticBackupTab(tabPageAutomatic, SaveData);
 
             DirtyChecker.SubscribeToChange(this, OnContentChanged);
 
@@ -59,6 +68,8 @@ namespace hMailServer.Administrator
             checkBackupMessages.Checked = backupSettings.BackupMessages;
             checkCompressFiles.Checked = backupSettings.CompressDestinationFiles;
 
+            _automaticTab.Load(backupSettings);
+
             Marshal.ReleaseComObject(settings);
             Marshal.ReleaseComObject(backupSettings);
         }
@@ -74,12 +85,15 @@ namespace hMailServer.Administrator
             backupSettings.BackupMessages = checkBackupMessages.Checked;
             backupSettings.CompressDestinationFiles = checkCompressFiles.Checked;
 
-            DirtyChecker.SetClean(this);
+            bool saved = _automaticTab.Save(backupSettings);
+
+            if (saved)
+                DirtyChecker.SetClean(this);
 
             Marshal.ReleaseComObject(settings);
             Marshal.ReleaseComObject(backupSettings);
 
-            return true;
+            return saved;
         }
 
         public void LoadResources()
@@ -92,7 +106,8 @@ namespace hMailServer.Administrator
             // Save settings before starting the backup, so that
             // we actually use the settings the user sees on the
             // display.
-            SaveData();
+            if (!SaveData())
+               return;
 
             APICreator.Application.BackupManager.StartBackup();
         }
@@ -132,9 +147,40 @@ namespace hMailServer.Administrator
             {
                string fileName = openFileDialog.FileName;
 
+               // A copy from the backup server.
+               if (fileName.IndexOf(".encrypted.7z", StringComparison.OrdinalIgnoreCase) >= 0)
+                  fileName = DecryptBackup(fileName);
+
+               if (fileName == null)
+                  return;
+
                textRestoreFile.Text = fileName;
             }
         }
+
+       private static string DecryptBackup(string fileName)
+       {
+          using (var dialog = new formInputDialog())
+          {
+             dialog.Title = "Encrypted backup";
+             dialog.Text = "Encryption password";
+             dialog.IsPassword = true;
+
+             if (dialog.ShowDialog() != DialogResult.OK)
+                return null;
+
+             try
+             {
+                using (new WaitCursor())
+                   return APICreator.Application.BackupManager.DecryptBackup(fileName, dialog.Value);
+             }
+             catch (COMException ex)
+             {
+                MessageBox.Show(Strings.Localize(ex.Message), EnumStrings.hMailServerAdministrator, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
+             }
+          }
+       }
 
        private void EnableRestoreSelection(string fileName)
        {

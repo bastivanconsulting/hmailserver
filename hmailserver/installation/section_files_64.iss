@@ -47,5 +47,10 @@ Source: "{#OPENSSL_LIBS_PATH}\libssl-3-x64.dll"; DestDir: "{app}\Bin"; Flags: ig
 ; PQSQL (PostgreSQL client)
 Source: "{#POSTGRESQL_LIBPQ_PATH}\*.dll"; DestDir: "{app}\Bin"; Flags: ignoreversion; Components: server admintools;
 
+; libcurl, with libssh2, copies backups to other servers
+Source: "{#CURL_PATH}\bin\libcurl.dll"; DestDir: "{app}\Bin"; Flags: ignoreversion; Components: server;
+Source: "{#CURL_PATH}\curl.license.txt"; DestDir: "{app}\Bin"; DestName: "libcurl.dll.license.txt"; Flags: ignoreversion; Components: server;
+Source: "{#CURL_PATH}\libssh2.license.txt"; DestDir: "{app}\Bin"; Flags: ignoreversion; Components: server;
+
 ; MariaDB Connector/C (MySQL / MariaDB client)
 Source: "{#MARIADB_LIBS_PATH}\libmariadb.dll"; DestDir: "{app}\Bin"; Flags: ignoreversion; Components: server admintools;

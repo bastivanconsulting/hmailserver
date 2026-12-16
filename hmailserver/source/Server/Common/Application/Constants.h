@@ -159,4 +159,29 @@
 #define PROPERTY_SMTP_RATELIMIT_ACCOUNTMESSAGES      _T("SMTPRateLimitAccountMessages")
 #define PROPERTY_SMTP_RATELIMIT_ACCOUNTRECIPIENTS    _T("SMTPRateLimitAccountRecipients")
 
-#define REQUIRED_DB_VERSION            5714
+#define PROPERTY_BACKUP_AUTOMATIC               _T("backupautomatic")
+#define PROPERTY_BACKUP_AUTOMATICTIME           _T("backupautomatictime")
+#define PROPERTY_BACKUP_LASTRUN                 _T("backuplastrun")
+#define PROPERTY_BACKUP_REMOTETYPE              _T("backupremotetype")
+#define PROPERTY_BACKUP_REMOTEHOST              _T("backupremotehost")
+#define PROPERTY_BACKUP_REMOTEPORT              _T("backupremoteport")
+#define PROPERTY_BACKUP_REMOTEPATH              _T("backupremotepath")
+#define PROPERTY_BACKUP_REMOTESECURITY          _T("backupremotesecurity")
+#define PROPERTY_BACKUP_REMOTEUSER              _T("backupremoteuser")
+#define PROPERTY_BACKUP_REMOTEPASSWORD          _T("backupremotepassword")
+#define PROPERTY_BACKUP_REMOTEKEYFILE           _T("backupremotekeyfile")
+#define PROPERTY_BACKUP_REMOTEHOSTKEY           _T("backupremotehostkey")
+#define PROPERTY_BACKUP_REMOTEBUCKET            _T("backupremotebucket")
+#define PROPERTY_BACKUP_REMOTEREGION            _T("backupremoteregion")
+#define PROPERTY_BACKUP_REMOTEKEEP              _T("backupremotekeep")
+#define PROPERTY_BACKUP_REMOTESTATUS            _T("backupremotestatus")
+#define PROPERTY_BACKUP_ENCRYPTIONPASSWORD      _T("backupencryptionpassword")
+
+#define PROPERTY_SERVERCHECK_HOURS              _T("ServerCheckHours")
+#define PROPERTY_SERVERCHECK_IPADDRESS          _T("ServerCheckIPAddress")
+#define PROPERTY_SERVERCHECK_IPSERVICE          _T("ServerCheckIPService")
+#define PROPERTY_SERVERCHECK_BLACKLISTS         _T("ServerCheckBlacklists")
+
+#define PROPERTY_CLUSTER_KEY                    _T("ClusterKey")
+
+#define REQUIRED_DB_VERSION            5715

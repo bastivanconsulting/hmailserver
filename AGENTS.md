@@ -14,6 +14,7 @@ build/                # Scripts for building and running tests.
 .gitattributes
 .gitignore
 README.md
+BUILDING.md            # How to build, test and release
 ```
 
 Everything of substance lives under `hmailserver/`.
@@ -76,6 +77,7 @@ Shared infrastructure used by SMTP, IMAP, POP3, and the COM layer. Broken into f
 | `AntiVirus/` | Anti-virus software integrations (Custom scanner, ClamAV scanner)|
 | `Application/` | Application startup, configuration loading, scheduling, and logging |
 | `BO/` | Business objects — domain-model classes for domains, accounts, aliases, distribution lists, rules, etc. This is the core domain layer |
+| `Cluster/` | Active/passive cluster: the lease in the database, and the copying of files between the servers |
 | `Cache/` | In-memory caches that wrap the BO layer to reduce database round-trips |
 | `Diagnostics/` | Diagnostic checks exposed through the Administrator GUI ("Run diagnostics") |
 | `Mime/` | MIME encoding and decoding for message parsing and construction |
@@ -191,11 +193,15 @@ VMTestRunner.Console.exe -i <installer> --test "Windows 10 - Page heap: Volume t
 next to the existing tests for the same protocol or area. For a bug fix, write the test first and
 confirm it fails before the fix, so it is known to actually reproduce the issue.
 
+**The regression tests are not run by GitHub Actions.** `build.yml` only builds and publishes the
+installer, so run the tests by hand before merging and before a release. `portable-core.yml` still
+runs the tests of the portable core.
+
 ---
 
 ## `libraries/`
 
-Vendored third-party C++ libraries checked directly into the repository. Large external dependencies (OpenSSL, Boost, libpq, MariaDB Connector/C) are **not** included here and must be built separately using the `hMailServerLibs` environment variable; this folder holds the `build-*.ps1` scripts that build them.
+Vendored third-party C++ libraries checked directly into the repository. Large external dependencies (OpenSSL, Boost, libpq, MariaDB Connector/C, curl with libssh2) are **not** included here and must be built separately using the `hMailServerLibs` environment variable; this folder holds the `build-*.ps1` scripts that build them.
 
 ---
 
@@ -221,7 +227,7 @@ Vendored third-party C++ libraries checked directly into the repository. Large e
 | Admin tools | `source/Tools/hMailServer Tools.sln` |
 | Installer | `installation/hMailServer64.iss` (InnoSetup) |
 
-**External dependencies** (not in repo): OpenSSL, Boost, PostgreSQL (libpq), MariaDB Connector/C (libmariadb). Set `%hMailServerLibs%` to the parent directory where these are built. See `README.md` for step-by-step build instructions.
+**External dependencies** (not in repo): OpenSSL, Boost, PostgreSQL (libpq), MariaDB Connector/C (libmariadb), curl with libssh2. Set `%hMailServerLibs%` to the parent directory where these are built. See `BUILDING.md` for step-by-step build instructions.
 
 **Branches:** `master` is the development branch for new features. Version branches (e.g., `5.6.2`) are used for bug fixes only.
 

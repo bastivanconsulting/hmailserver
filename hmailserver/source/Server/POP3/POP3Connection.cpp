@@ -678,7 +678,11 @@ namespace HM
          return ResultNormalResponse;
       }
 
-      PersistentMessage::EnsureFileExistance(account_, pMessage);
+      if (!PersistentMessage::EnsureFileExistance(account_, pMessage))
+      {
+         EnqueueWrite_("-ERR [SYS/TEMP] The message is temporarily unavailable");
+         return ResultNormalResponse;
+      }
 
       StartSendFile_(pMessage);
 

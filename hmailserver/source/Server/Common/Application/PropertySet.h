@@ -40,6 +40,7 @@ namespace HM
       std::shared_ptr<Property> GetProperty_(const String &sPropertyName);
 
       bool IsCryptedProperty_(const String &sPropertyName);
+      bool IsSecretProperty_(const String &sPropertyName);
       std::map<String, std::shared_ptr<Property> > items_;
    };
 }

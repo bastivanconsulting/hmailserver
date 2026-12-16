@@ -110,6 +110,8 @@ namespace HM
 
       }
 
+      RestartAfterFailure_(hSCManager, ServiceName);
+
       // Also for existing services, which may have been installed before this was needed.
       ReserveChallengeUrl_(ServiceName);
 
@@ -289,6 +291,34 @@ namespace HM
 
 
       return true;
+   }
+
+   void
+   ServiceManager::RestartAfterFailure_(SC_HANDLE hSCManager, const String &ServiceName)
+   //---------------------------------------------------------------------------//
+   // DESCRIPTION:
+   // Lets Windows start the service again if it ends unexpectedly. Nothing is changed
+   // if the administrator has already chosen what should happen.
+   //---------------------------------------------------------------------------//
+   {
+      ServiceHandle hService(OpenService(hSCManager, ServiceName, SERVICE_QUERY_CONFIG | SERVICE_CHANGE_CONFIG | SERVICE_START));
+      if (hService == NULL)
+         return;
+
+      BYTE buffer[8192] = {};
+      DWORD size = 0;
+      if (!QueryServiceConfig2(hService, SERVICE_CONFIG_FAILURE_ACTIONS, buffer, sizeof(buffer), &size) ||
+          reinterpret_cast<SERVICE_FAILURE_ACTIONS *>(buffer)->cActions > 0)
+         return;
+
+      SC_ACTION restart = {SC_ACTION_RESTART, 10 * 1000};
+
+      SERVICE_FAILURE_ACTIONS actions = {};
+      actions.dwResetPeriod = 24 * 60 * 60;
+      actions.cActions = 1;
+      actions.lpsaActions = &restart;
+
+      ChangeServiceConfig2(hService, SERVICE_CONFIG_FAILURE_ACTIONS, &actions);
    }
 
    void

@@ -59,6 +59,39 @@ public:
    STDMETHOD(get_CompressDestinationFiles)(/*[out, retval]*/ VARIANT_BOOL *pVal);
    STDMETHOD(put_CompressDestinationFiles)(/*[in]*/ VARIANT_BOOL newVal);
 
+   STDMETHOD(get_AutomaticEnabled)(VARIANT_BOOL *pVal);
+   STDMETHOD(put_AutomaticEnabled)(VARIANT_BOOL newVal);
+   STDMETHOD(get_AutomaticTime)(long *pVal);
+   STDMETHOD(put_AutomaticTime)(long newVal);
+   STDMETHOD(get_RemoteType)(long *pVal);
+   STDMETHOD(put_RemoteType)(long newVal);
+   STDMETHOD(get_RemoteHost)(BSTR *pVal);
+   STDMETHOD(put_RemoteHost)(BSTR newVal);
+   STDMETHOD(get_RemotePort)(long *pVal);
+   STDMETHOD(put_RemotePort)(long newVal);
+   STDMETHOD(get_RemotePath)(BSTR *pVal);
+   STDMETHOD(put_RemotePath)(BSTR newVal);
+   STDMETHOD(get_RemoteSecurity)(long *pVal);
+   STDMETHOD(put_RemoteSecurity)(long newVal);
+   STDMETHOD(get_RemoteUsername)(BSTR *pVal);
+   STDMETHOD(put_RemoteUsername)(BSTR newVal);
+   STDMETHOD(get_RemoteKeyFile)(BSTR *pVal);
+   STDMETHOD(put_RemoteKeyFile)(BSTR newVal);
+   STDMETHOD(get_RemoteHostKey)(BSTR *pVal);
+   STDMETHOD(put_RemoteHostKey)(BSTR newVal);
+   STDMETHOD(get_RemoteBucket)(BSTR *pVal);
+   STDMETHOD(put_RemoteBucket)(BSTR newVal);
+   STDMETHOD(get_RemoteRegion)(BSTR *pVal);
+   STDMETHOD(put_RemoteRegion)(BSTR newVal);
+   STDMETHOD(get_RemoteKeepCount)(long *pVal);
+   STDMETHOD(put_RemoteKeepCount)(long newVal);
+   STDMETHOD(get_RemoteStatus)(BSTR *pVal);
+   STDMETHOD(SetRemotePassword)(BSTR newVal);
+   STDMETHOD(SetEncryptionPassword)(BSTR newVal);
+   STDMETHOD(get_HasEncryptionPassword)(VARIANT_BOOL *pVal);
+   STDMETHOD(TestRemote)(BSTR *pVal);
+   STDMETHOD(GetRemoteHostKey)(BSTR *pVal);
+
 private:
 
    HM::Configuration* config_;

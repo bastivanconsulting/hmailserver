@@ -46,7 +46,7 @@ namespace HM
          if (result == DALConnection::DALSuccess)
             return true;
 
-         if (result != DALConnection::DALConnectionProblem)
+         if (result != DALConnection::DALConnectionProblem || DALConnection::GetFailFast())
             break;
 
          // There's been a connection problem. Try to reconnect.

@@ -18,6 +18,8 @@
 
 namespace HM
 {
+   std::atomic<bool> WorkQueue::has_abandoned_threads_(false);
+
 
 
    WorkQueue::WorkQueue(unsigned int iMaxSimultaneous, const String &sQueueName) :
@@ -185,6 +187,7 @@ namespace HM
       }
 
       LOG_DEBUG(Formatter::Format("Given up waiting for threads to join in queue {0}.", queue_name_));
+      has_abandoned_threads_ = true;
    }
 
    const String&

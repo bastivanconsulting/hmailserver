@@ -73,4 +73,14 @@ STDMETHODIMP InterfaceDiagnosticResult::get_Result(VARIANT_BOOL *pVal)
    }
 }
 
+STDMETHODIMP InterfaceDiagnosticResult::get_Status(long *pVal)
+{
+   return COMError::Guard("InterfaceDiagnosticResult::get_Status", [&]() -> HRESULT
+   {
+      if (!authentication_->GetIsServerAdmin())
+         return authentication_->GetAccessDenied();
 
+      *pVal = result_.GetStatus();
+      return S_OK;
+   });
+}

@@ -73,7 +73,7 @@ EXIT 0
     </Midl>
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>$(hMailServerLibs)\boost_1_92_0;..\..\..\..\Libraries\mssqlce3.5;$(hMailServerLibs)\openssl-3.5.10\out64\include;$(hMailServerLibs)\postgresql-15.20\src\interfaces\libpq;$(BOOST_INCLUDE_PATH);$(OPENSSL_INCLUDE_PATH);$(ProjectDir);$(hMailServerLibs)\postgresql-15.20\src\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(hMailServerLibs)\boost_1_92_0;..\..\..\..\Libraries\mssqlce3.5;$(hMailServerLibs)\curl-8.24.0\out64\include;$(hMailServerLibs)\openssl-3.5.10\out64\include;$(hMailServerLibs)\postgresql-15.20\src\interfaces\libpq;$(BOOST_INCLUDE_PATH);$(OPENSSL_INCLUDE_PATH);$(ProjectDir);$(hMailServerLibs)\postgresql-15.20\src\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_WINDOWS;_DEBUG;UNICODE;_UNICODE;BOOST_DATE_TIME_NO_LIB;_SCL_SECURE_NO_WARNINGS;OPENSSL_API_COMPAT=30500;OPENSSL_NO_DEPRECATED;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <MinimalRebuild>false</MinimalRebuild>
       <ExceptionHandling>Async</ExceptionHandling>
@@ -93,10 +93,10 @@ EXIT 0
     </ResourceCompile>
     <Link>
       <AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>Adsiid.lib;activeds.lib;IPHlpAPI.lib;Dnsapi.lib;Ws2_32.lib;libpq.lib;libcrypto.lib;libssl.lib;crypt32.lib;Secur32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Adsiid.lib;activeds.lib;IPHlpAPI.lib;Dnsapi.lib;Ws2_32.lib;libpq.lib;libcurl_imp.lib;libcrypto.lib;libssl.lib;crypt32.lib;Secur32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ShowProgress>NotSet</ShowProgress>
       <OutputFile>$(OutDir)hMailServer.exe</OutputFile>
-      <AdditionalLibraryDirectories>$(hMailServerLibs)\boost_1_92_0\stage\lib;$(hMailServerLibs)\openssl-3.5.10\out64\lib;$(hMailServerLibs)\postgresql-15.20\Release\libpq;$(BOOST_LIBS_PATH);$(OPENSSL_LIBS_PATH);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(hMailServerLibs)\boost_1_92_0\stage\lib;$(hMailServerLibs)\curl-8.24.0\out64\lib;$(hMailServerLibs)\openssl-3.5.10\out64\lib;$(hMailServerLibs)\postgresql-15.20\Release\libpq;$(BOOST_LIBS_PATH);$(OPENSSL_LIBS_PATH);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AssemblyDebug>true</AssemblyDebug>
@@ -127,7 +127,7 @@ EXIT 0
       <ProxyFileName>hMailServer_p.c</ProxyFileName>
     </Midl>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(hMailServerLibs)\boost_1_92_0;..\..\..\..\Libraries\mssqlce3.5;$(hMailServerLibs)\openssl-3.5.10\out64\include;$(hMailServerLibs)\postgresql-15.20\src\interfaces\libpq;$(BOOST_INCLUDE_PATH);$(OPENSSL_INCLUDE_PATH);$(ProjectDir);$(hMailServerLibs)\postgresql-15.20\src\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(hMailServerLibs)\boost_1_92_0;..\..\..\..\Libraries\mssqlce3.5;$(hMailServerLibs)\curl-8.24.0\out64\include;$(hMailServerLibs)\openssl-3.5.10\out64\include;$(hMailServerLibs)\postgresql-15.20\src\interfaces\libpq;$(BOOST_INCLUDE_PATH);$(OPENSSL_INCLUDE_PATH);$(ProjectDir);$(hMailServerLibs)\postgresql-15.20\src\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_WINDOWS;UNICODE;_UNICODE;NDEBUG;BOOST_DATE_TIME_NO_LIB;_SCL_SECURE_NO_WARNINGS;OPENSSL_API_COMPAT=30500;OPENSSL_NO_DEPRECATED;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ExceptionHandling>Async</ExceptionHandling>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
@@ -145,9 +145,9 @@ EXIT 0
     </ResourceCompile>
     <Link>
       <AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>libcrypto.lib;libssl.lib;Adsiid.lib;activeds.lib;IPHlpAPI.lib;Dnsapi.lib;Ws2_32.lib;libpq.lib;crypt32.lib;Secur32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>libcrypto.lib;libssl.lib;Adsiid.lib;activeds.lib;IPHlpAPI.lib;Dnsapi.lib;Ws2_32.lib;libpq.lib;libcurl_imp.lib;crypt32.lib;Secur32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>$(OutDir)hMailServer.exe</OutputFile>
-      <AdditionalLibraryDirectories>$(hMailServerLibs)\boost_1_92_0\stage\lib;$(hMailServerLibs)\openssl-3.5.10\out64\lib;$(hMailServerLibs)\postgresql-15.20\Release\libpq;$(BOOST_LIBS_PATH);$(OPENSSL_LIBS_PATH);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(hMailServerLibs)\boost_1_92_0\stage\lib;$(hMailServerLibs)\curl-8.24.0\out64\lib;$(hMailServerLibs)\openssl-3.5.10\out64\lib;$(hMailServerLibs)\postgresql-15.20\Release\libpq;$(BOOST_LIBS_PATH);$(OPENSSL_LIBS_PATH);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Windows</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>
@@ -167,6 +167,14 @@ EXIT 0
     <ClCompile Include="..\Common\AntiSpam\DKIM\Canonicalization.cpp" />
     <ClCompile Include="..\Common\AntiSpam\DKIM\DKIM.cpp" />
     <ClCompile Include="..\Common\AntiSpam\DKIM\DKIMKey.cpp" />
+    <ClCompile Include="..\Common\Cluster\ClusterChannel.cpp" />
+    <ClCompile Include="..\Common\Cluster\ClusterManager.cpp" />
+    <ClCompile Include="..\Common\Cluster\ClusterReplicator.cpp" />
+    <ClCompile Include="..\Common\Application\AutomaticBackupTask.cpp" />
+    <ClCompile Include="..\Common\Application\RemoteBackup.cpp" />
+    <ClCompile Include="..\Common\Diagnostics\ServerCheck.cpp" />
+    <ClCompile Include="..\Common\Util\RemoteStorage.cpp" />
+    <ClCompile Include="..\Common\Util\CurlSession.cpp" />
     <ClCompile Include="..\Common\Certificates\AcmeClient.cpp" />
     <ClCompile Include="..\Common\Certificates\CertificateFile.cpp" />
     <ClCompile Include="..\Common\Certificates\CertificateManager.cpp" />
@@ -700,6 +708,14 @@ EXIT 0
     <ClInclude Include="..\Common\AntiSpam\DKIM\Canonicalization.h" />
     <ClInclude Include="..\Common\AntiSpam\DKIM\DKIM.h" />
     <ClInclude Include="..\Common\AntiSpam\DKIM\DKIMKey.h" />
+    <ClInclude Include="..\Common\Cluster\ClusterChannel.h" />
+    <ClInclude Include="..\Common\Cluster\ClusterManager.h" />
+    <ClInclude Include="..\Common\Cluster\ClusterReplicator.h" />
+    <ClInclude Include="..\Common\Application\AutomaticBackupTask.h" />
+    <ClInclude Include="..\Common\Application\RemoteBackup.h" />
+    <ClInclude Include="..\Common\Diagnostics\ServerCheck.h" />
+    <ClInclude Include="..\Common\Util\RemoteStorage.h" />
+    <ClInclude Include="..\Common\Util\CurlSession.h" />
     <ClInclude Include="..\Common\Certificates\AcmeClient.h" />
     <ClInclude Include="..\Common\Certificates\CertificateFile.h" />
     <ClInclude Include="..\Common\Certificates\CertificateManager.h" />

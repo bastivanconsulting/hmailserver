@@ -66,7 +66,8 @@ namespace HM
       if (willReadMessageFile)
       {
          // Ensure that the data file exists.
-         PersistentMessage::EnsureFileExistance(pConnection->GetAccount(), pMessage);
+         if (!PersistentMessage::EnsureFileExistance(pConnection->GetAccount(), pMessage))
+            return IMAPResult(IMAPResult::ResultNo, "[UNAVAILABLE] The message is temporarily unavailable.");
       }
 
       MimeHeader oMimeHeader;

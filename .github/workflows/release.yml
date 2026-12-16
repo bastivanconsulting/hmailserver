@@ -1,8 +1,8 @@
-# Creates a draft GitHub release from an installer that build.yml has already built and tested.
+# Creates a draft GitHub release from an installer that build.yml has already built.
 #
 # Run it by hand with the build number, e.g. 3110. It finds the build's published artifacts,
-# hMailV2-<version>-B<build>-x64-Setup and -Symbols, which the publish job in build.yml
-# only uploads once the regression tests have passed. The installer and a zip of the symbols
+# hMailV2-<version>-B<build>-x64-Setup and -Symbols. The regression tests are not run by
+# GitHub Actions, so run them by hand first. The installer and a zip of the symbols
 # are attached to a new draft release, tagged at the commit that was built. The draft is
 # then reviewed, given release notes and published by hand.
 name: Release

@@ -25,6 +25,8 @@ namespace HM
       // Starts a restore of the backup. Restores the part of the
       // backup specified by iRestoreMode.
 
+      bool GetIsRunning() const {return is_running_; }
+
       void OnThreadStopped();
       // Called by backup/restore thread when operation has finished.
 

@@ -2,6 +2,7 @@
 #define OPENSSL_LIBS_PATH HMAILSERVERLIBS + "\openssl-3.5.10\out64\bin"
 #define POSTGRESQL_LIBPQ_PATH HMAILSERVERLIBS + "\postgresql-15.20\Release\libpq"
 #define MARIADB_LIBS_PATH HMAILSERVERLIBS + "\libmariadb-3.4.11\build64\libmariadb\RelWithDebInfo"
+#define CURL_PATH HMAILSERVERLIBS + "\curl-8.24.0\out64"
 #define SEVENZIP_PATH HMAILSERVERLIBS + "\7zip-26.05"
 
 ; The Visual C++ runtime shipped in Bin. The newest installed one is used, which is what
