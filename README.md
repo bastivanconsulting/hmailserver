@@ -72,6 +72,10 @@ Some things to know before upgrading:
 
 Bug reports and pull requests are welcome in the [issues](https://github.com/bastivanconsulting/hmailserver/issues) of this repository. Do not report a security problem in a public issue. Write to contact@bastivan.com instead.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). hMail V2 has not been accepted yet, so the installers are not signed for now. See the [code signing policy](CODE_SIGNING_POLICY.md), which also contains the privacy policy.
+
 ## License and credits
 
 hMail V2 is licensed under the [GNU Affero General Public License, version 3](hmailserver/installation/License.rtf), as is hMailServer. If you let others use a modified version over a network, you have to offer them its source code.

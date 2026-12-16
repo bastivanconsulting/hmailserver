@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "binaries" artifact configuration of SignPath. Kept here for reference: SignPath uses
+     the copy in its own settings. The list of files must match build.yml. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <directory path="Bin">
+      <pe-file-set product-name="hMail V2" product-version="${version}">
+        <include path="hMailServer.exe" />
+        <include path="hMailServer.Minidump.exe" />
+        <include path="hMailAdmin.exe" />
+        <include path="Interop.hMailServer.dll" />
+        <include path="Shared.dll" />
+        <include path="DBSetup.exe" />
+        <include path="DBSetupQuick.exe" />
+        <include path="DBUpdater.exe" />
+        <include path="DataDirectorySynchronizer.exe" />
+        <for-each>
+          <authenticode-sign description="hMail V2" description-url="https://github.com/bastivanconsulting/hmailserver" />
+        </for-each>
+      </pe-file-set>
+    </directory>
+  </zip-file>
+</artifact-configuration>
