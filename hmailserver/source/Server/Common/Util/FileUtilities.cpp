@@ -541,7 +541,7 @@ namespace HM
             if (error_code)
             {
                String sErrorMessage;
-               sErrorMessage.Format(_T("Could not delete the directory %s."), file->path().string());
+               sErrorMessage.Format(_T("Could not delete the directory %s."), file->path().c_str());
                ErrorManager::Instance()->ReportError(ErrorManager::High, 5700, "FileUtilities::DeleteDirectoriesInDirectory", sErrorMessage, error_code);
                return false;
             }

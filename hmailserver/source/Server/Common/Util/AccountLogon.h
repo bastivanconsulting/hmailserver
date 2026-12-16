@@ -22,6 +22,9 @@ namespace HM
 
       String GetIPRangeName_(const String &username);
 
+      // The first and the last address which the client is expected to have at its disposal.
+      static void GetClientRange_(const IPAddress &address, IPAddress &first, IPAddress &last);
+
       static boost::recursive_mutex ip_range_creation_mutex_;
    };
 }

@@ -82,6 +82,63 @@ namespace RegressionTests.SMTP
       }
 
       [Test]
+      [Description("What is wrong with a relay must not make the messages bounce.")]
+      public void NextRelayIsUsedWhenTheFirstDoesNotSupportSTARTTLS()
+      {
+         var firstPort = TestSetup.GetNextFreePort();
+         var secondPort = TestSetup.GetNextFreePort();
+
+         using (var first = new SmtpServerSimulator(1, firstPort))
+         using (var second = new SmtpServerSimulator(1, secondPort))
+         {
+            first.AddRecipientResult(Accept());
+            first.StartListen();
+            second.AddRecipientResult(Accept());
+            second.StartListen();
+
+            var relay = AddRelay("No encryption", firstPort, 1);
+            relay.ConnectionSecurity = eConnectionSecurity.eCSSTARTTLSRequired;
+            relay.Save();
+
+            AddRelay("Working", secondPort, 2);
+            Send();
+
+            second.WaitForCompletion();
+            StringAssert.Contains("Relayed body", second.MessageData);
+         }
+
+         CustomAsserts.AssertRecipientsInDeliveryQueue(0);
+      }
+
+      [Test]
+      [Description("Someone can remove the offer of STARTTLS to make the server send the password as plain text.")]
+      public void PasswordIsNotSentWithoutEncryption()
+      {
+         var port = TestSetup.GetNextFreePort();
+
+         using (var server = new SmtpServerSimulator(1, port))
+         {
+            server.AddRecipientResult(Accept());
+            server.StartListen();
+
+            var relay = AddRelay("No encryption", port, 1);
+            relay.ConnectionSecurity = eConnectionSecurity.eCSSTARTTLSOptional;
+            relay.RequiresAuthentication = true;
+            relay.Username = "user";
+            relay.SetPassword("secret");
+            relay.Save();
+
+            Send();
+
+            server.WaitForCompletion();
+            Assert.IsTrue(string.IsNullOrEmpty(server.MessageData), server.MessageData);
+         }
+
+         var log = LogHandler.ReadCurrentDefaultLog();
+         StringAssert.DoesNotContain("AUTH LOGIN", log);
+      }
+
+      [Test]
       public void SettingsAreStored()
       {
          var relay = AddRelay("Stored", 2525, 7);

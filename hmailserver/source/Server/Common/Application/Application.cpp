@@ -302,7 +302,7 @@ namespace HM
 
       SpamProtection::Instance()->Load();
 
-      io_service_ = std::shared_ptr<IOService>(new IOService);
+      std::atomic_store(&io_service_, std::shared_ptr<IOService>(new IOService));
       io_service_->Initialize();
       RegisterSessionTypes_();
 
@@ -420,7 +420,7 @@ namespace HM
 
       // Deinitialize servers
       LOG_DEBUG("Application::StopServers() - Destructing IOCP");
-      if (io_service_) io_service_.reset();
+      std::atomic_store(&io_service_, std::shared_ptr<IOService>());
       LOG_DEBUG("Application::StopServers() - Destructing DeliveryManager");
       if (smtp_delivery_manager_) smtp_delivery_manager_.reset();
       LOG_DEBUG("Application::StopServers() - Destructing FetchManager");

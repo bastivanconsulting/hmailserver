@@ -59,7 +59,7 @@ namespace RegressionTests.Security
 
          var account = SingletonProvider<TestSetup>.Instance.AddAccount(_domain, "test@example.test", "test");
 
-         var sim = new ImapClientSimulator();
+         var sim = new ImapClientSimulator(TestSetup.GetLocalIpAddress());
          Assert.IsTrue(sim.ConnectAndLogon(account.Address, "test"));
          sim.Disconnect();
 
@@ -95,7 +95,7 @@ namespace RegressionTests.Security
 
          var account = SingletonProvider<TestSetup>.Instance.AddAccount(_domain, "test@example.test", "test");
 
-         var sim = new Pop3ClientSimulator();
+         var sim = new Pop3ClientSimulator(TestSetup.GetLocalIpAddress(), false, 110);
          Assert.IsTrue(sim.ConnectAndLogon(account.Address, "test"));
          sim.Disconnect();
 
@@ -161,7 +161,7 @@ namespace RegressionTests.Security
 
          var account = SingletonProvider<TestSetup>.Instance.AddAccount(_domain, "test@example.test", "test");
 
-         var sim = new SmtpClientSimulator();
+         var sim = new SmtpClientSimulator(false, 25, TestSetup.GetLocalIpAddress());
 
          //test@example.test / test
          string errorMessage;
@@ -185,6 +185,34 @@ namespace RegressionTests.Security
 
          var logText = LogHandler.ReadCurrentDefaultLog();
          Assert.IsTrue(logText.Contains("Blocked either by IP range or by connection limit."), logText);
+      }
+
+      [Test]
+      [Description("Web mail on the server logs on for all of its users, who must not be blocked together.")]
+      public void LoopbackIsDisconnectedButNotBlocked()
+      {
+         _settings.AutoBanOnLogonFailure = true;
+         _settings.MaxInvalidLogonAttempts = 3;
+         _settings.MaxInvalidLogonAttemptsWithin = 5;
+         _settings.AutoBanMinutes = 3;
+
+         var account = SingletonProvider<TestSetup>.Instance.AddAccount(_domain, "test@example.test", "test");
+         var ranges = _settings.SecurityRanges.Count;
+
+         var sim = new Pop3ClientSimulator();
+
+         for (var i = 0; i < 3; i++)
+         {
+            string errorMessage;
+            Assert.IsFalse(sim.ConnectAndLogon(account.Address, "testA", out errorMessage));
+            sim.Disconnect();
+
+            if (i == 2) Assert.IsTrue(errorMessage.Contains("Too many invalid logon attempts."));
+         }
+
+         Assert.AreEqual(ranges, _settings.SecurityRanges.Count);
+         Assert.IsTrue(sim.ConnectAndLogon(account.Address, "test"));
+         sim.Disconnect();
       }
    }
 }

@@ -11,6 +11,8 @@
 #include "../Util/Hashing/PasswordHasher.h"
 #include "../Util/Utilities.h"
 
+#include "../Certificates/AcmeClient.h"
+
 #ifdef _DEBUG
 #define DEBUG_NEW new(_NORMAL_BLOCK, __FILE__, __LINE__)
 #define new DEBUG_NEW
@@ -173,7 +175,7 @@ namespace HM
       mxtries_factor_ = ReadIniSettingInteger_("Settings", "MXTriesFactor", 0);
       if (mxtries_factor_ <= 0) mxtries_factor_ = 0;
       acme_directory_url_ = ReadIniSettingString_("Settings", "AcmeDirectoryURL", "https://acme-v02.api.letsencrypt.org/directory");
-      acme_challenge_url_ = ReadIniSettingString_("Settings", "AcmeChallengeURL", "http://+:80/.well-known/acme-challenge/");
+      acme_challenge_url_ = ReadIniSettingString_("Settings", "AcmeChallengeURL", AcmeClient::DefaultChallengeUrl);
 
       archive_dir_ = ReadIniSettingString_("Settings", "ArchiveDir", "");
       if (archive_dir_.Right(1) == _T("\\"))

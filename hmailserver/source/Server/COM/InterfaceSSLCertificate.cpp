@@ -26,6 +26,9 @@ InterfaceSSLCertificate::Save()
       {
          // Add to parent collection
          AddToParentCollection();
+
+         // The file can have been replaced, so it's read again even if its name is the same.
+         HM::CertificateManager::ReloadCertificates();
       }
    
       return S_OK;

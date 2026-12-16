@@ -29,5 +29,7 @@ namespace HM
 
       bool ReconfigureService_(SC_HANDLE hSCMManager, const String &ServiceName);
       bool ConfigureVirtualServiceAccount_(SC_HANDLE hService, const String &ServiceName);
+      static void ReserveChallengeUrl_(const String &ServiceName);
+      static void RemoveChallengeUrl_();
    };
 }

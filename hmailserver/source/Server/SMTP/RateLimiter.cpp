@@ -5,6 +5,8 @@
 
 #include "RateLimiter.h"
 
+#include <algorithm>
+
 #ifdef _DEBUG
 #define DEBUG_NEW new(_NORMAL_BLOCK, __FILE__, __LINE__)
 #define new DEBUG_NEW
@@ -26,9 +28,13 @@ namespace HM
       if (limit <= 0)
          return true;
 
-      const long long window = now_seconds / window_seconds_;
-
       std::lock_guard<std::mutex> guard(mutex_);
+
+      // The time was read before the lock was taken, so another thread can have come here first
+      // with a later time. Going back to the previous window would clear the counts.
+      now_seconds = (std::max)(now_seconds, last_cleanup_window_ * window_seconds_);
+
+      const long long window = now_seconds / window_seconds_;
 
       // Once per window is enough to keep only the keys which can still affect a count.
       if (window != last_cleanup_window_)
@@ -90,6 +96,7 @@ namespace HM
       std::lock_guard<std::mutex> guard(mutex_);
 
       counters_.clear();
+      last_cleanup_window_ = 0;
    }
 
    size_t

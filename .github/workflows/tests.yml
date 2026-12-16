@@ -64,9 +64,9 @@ jobs:
           "Installing $($setup.Name)"
 
           # A silent install takes the defaults the tests need: the internal SQL CE
-          # database, a blank administrator password - TestSetup falls back to it - and a
-          # registered, started hMailServer service.
-          Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          # database, and a registered, started hMailServer service. The password is the one
+          # which TestSetup uses.
+          Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ADMINPASSWORD=testar' -Wait
 
           # Inno Setup relaunches itself from a temporary copy and the first process
           # returns before that one is done, so wait for the service it creates instead.

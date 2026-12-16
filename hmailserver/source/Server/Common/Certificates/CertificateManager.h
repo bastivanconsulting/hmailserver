@@ -23,10 +23,12 @@ namespace HM
       // Replaces the certificates which have passed two thirds of their lifetime.
       static void RenewCertificates();
 
+      // Uses the current certificates for new connections.
+      static void ReloadCertificates();
+
    private:
 
       static String GetDirectory_(const String &name);
       static String RequestCertificate_(const std::vector<std::string> &host_names);
-      static void ReloadCertificates_();
    };
 }

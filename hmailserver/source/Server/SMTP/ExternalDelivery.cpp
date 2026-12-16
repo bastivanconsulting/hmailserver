@@ -118,6 +118,7 @@ namespace HM
       // Copies are used since the delivery changes the host name, the address and
       // sometimes the connection security, which must not affect the next batch.
       std::shared_ptr<ServerInfo> target(new ServerInfo(*serverInfo));
+      target->SetHasAlternative(!serverInfo->GetFallbacks().empty());
       DeliverToSingleDomain_(recipients, target);
 
       for (std::shared_ptr<ServerInfo> fallback : serverInfo->GetFallbacks())
@@ -136,6 +137,7 @@ namespace HM
          LOG_APPLICATION("SMTPDeliverer - Message " + StringParser::IntToString(original_message_->GetID()) + ": The relay could not be used. Trying the next one.");
 
          target = std::shared_ptr<ServerInfo>(new ServerInfo(*fallback));
+         target->SetHasAlternative(fallback != serverInfo->GetFallbacks().back());
          DeliverToSingleDomain_(remaining, target);
       }
 
@@ -195,6 +197,15 @@ namespace HM
          {
             if (recipient->GetDeliveryResult() == MessageRecipient::ResultOptionalHandshakeFailed)
             {
+               if (!serverInfo->GetUsername().IsEmpty())
+               {
+                  // The password would be sent without encryption, and someone who wants to
+                  // read it can cause the failure.
+                  recipient->SetDeliveryResult(MessageRecipient::ResultNonFatalError);
+                  recipient->SetErrorMessage("The connection could not be encrypted, so the password was not sent.");
+                  continue;
+               }
+
                recipient->SetDeliveryResult(MessageRecipient::ResultUndefined);
                retryWithoutStartTls = true;
             }
@@ -428,6 +439,7 @@ namespace HM
          = std::shared_ptr<SMTPClientConnection> (new SMTPClientConnection(serverInfo->GetConnectionSecurity(), pIOService->GetIOContext(), pIOService->GetClientContext(), disconnectEvent, serverInfo->GetHostName()));
 
       pClientConnection->SetDelivery(original_message_, vecRecipients);
+      pClientConnection->SetRelay(serverInfo->GetIsRelay(), serverInfo->GetHasAlternative());
 
       if (!serverInfo->GetUsername().IsEmpty())
          pClientConnection->SetAuthInfo(serverInfo->GetUsername(), serverInfo->GetPassword());

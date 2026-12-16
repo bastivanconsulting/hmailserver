@@ -91,7 +91,7 @@ namespace HM
 
          String errorMessage;
          errorMessage.Format(_T("Failed to load certificate chain from certificate file. Path: %s, Address: %s, Port: %i, Error: %s"), 
-            String(certificateFile), ip_address.c_str(), port, asioError.c_str());
+            String(certificateFile).c_str(), ip_address.c_str(), port, asioError.c_str());
 
          ErrorManager::Instance()->ReportError(ErrorManager::High, 5113, "SslContextInitializer::InitServer", errorMessage);
 
@@ -109,7 +109,7 @@ namespace HM
 
          String errorMessage;
          errorMessage.Format(_T("Failed to load private key file. Path: %s, Address: %s, Port: %i, Error: %s"), 
-            String(privateKeyFile), ip_address.c_str(), port, asioError.c_str());
+            String(privateKeyFile).c_str(), ip_address.c_str(), port, asioError.c_str());
 
          ErrorManager::Instance()->ReportError(ErrorManager::High, 5113, "SslContextInitializer::InitServer", errorMessage);
 

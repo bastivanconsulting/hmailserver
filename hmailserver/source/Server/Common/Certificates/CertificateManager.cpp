@@ -67,19 +67,13 @@ namespace HM
       String file_name = FileUtilities::Combine(GetDirectory_("SelfSigned"), ToString(names[0]) + ".pem");
       PrivateFile::Write(file_name, CertificateFile::CreateSelfSigned(names, SelfSignedDays));
 
-      ReloadCertificates_();
-
       return file_name;
    }
 
    String
    CertificateManager::RequestFromLetsEncrypt(const String &host_names)
    {
-      String file_name = RequestCertificate_(CertificateFile::ParseHostNames(ToText(host_names)));
-
-      ReloadCertificates_();
-
-      return file_name;
+      return RequestCertificate_(CertificateFile::ParseHostNames(ToText(host_names)));
    }
 
    String
@@ -194,11 +188,11 @@ namespace HM
       }
 
       if (renewed)
-         ReloadCertificates_();
+         ReloadCertificates();
    }
 
    void
-   CertificateManager::ReloadCertificates_()
+   CertificateManager::ReloadCertificates()
    {
       std::shared_ptr<IOService> io_service = Application::Instance()->GetIOService();
 

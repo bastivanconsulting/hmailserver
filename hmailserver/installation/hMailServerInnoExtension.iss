@@ -870,9 +870,9 @@ begin
 end;
 
 // Creates the ProgramData directory used by new installations. Inheritance is turned
-// off so that the permissions are known, and users are given read access so that they
-// can open the logs. See the Security page in the documentation for how to restrict
-// this further.
+// off so that the permissions are known. Only administrators and the service can read the
+// messages and the settings, while users can open the logs. See the Security page in the
+// documentation.
 procedure CreateProgramDataDir();
 var
    szDir : AnsiString;
@@ -888,11 +888,17 @@ begin
    if (CreateDir(szDir) = False) then
       exit;
 
+   CreateDir(szDir + '\Logs');
+
    // S-1-5-18 is LocalSystem, S-1-5-32-544 is the local Administrators group and
    // S-1-5-32-545 is the local Users group. The SIDs are used rather than the names,
    // since the names are localized.
    Exec(ExpandConstant('{sys}\icacls.exe'),
-        '"' + szDir + '" /inheritance:r /grant *S-1-5-18:(OI)(CI)F /grant *S-1-5-32-544:(OI)(CI)F /grant *S-1-5-32-545:(OI)(CI)RX',
+        '"' + szDir + '" /inheritance:r /grant *S-1-5-18:(OI)(CI)F /grant *S-1-5-32-544:(OI)(CI)F',
+        '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+   Exec(ExpandConstant('{sys}\icacls.exe'),
+        '"' + szDir + '\Logs" /grant *S-1-5-32-545:(OI)(CI)RX',
         '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
@@ -1049,6 +1055,20 @@ begin
 			g_szAdminPassword := g_pageAccessKey.Values[0];
 		end;
 	end;
+end;
+
+// Run before anything is installed. Returning a text cancels the installation.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+   Result := '';
+
+   // The password page isn't shown, so without this the administrator password would be
+   // empty, and everyone who is allowed to log on to the server could administer it.
+   if (WizardSilent() = true) and (GetInifile() = '') and WizardIsComponentSelected('server') and (Length(g_szAdminPassword) < 5) then
+   begin
+      Result := 'An unattended installation requires an administrator password of at least 5 characters. Run the setup program with /ADMINPASSWORD=<password>.';
+      Log('hMail V2: ' + Result);
+   end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

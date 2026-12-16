@@ -61,18 +61,23 @@ namespace HM
          return empty;
       }
 
-      // Log on has failed.
+      // Log on has failed. The failures of all addresses of the client are counted together.
+      IPAddress first_address;
+      IPAddress last_address;
+      GetClientRange_(ipaddress, first_address, last_address);
+
       PersistentLogonFailure logonFailure;
-      int failureCount = logonFailure.GetCurrrentFailureCount(ipaddress) + 1; // +1 because we count the current failure as well.
+      int failureCount = logonFailure.GetCurrrentFailureCount(first_address) + 1; // +1 because we count the current failure as well.
 
       if (failureCount >= maxInvalidLogonAttempts)
       {
-         logonFailure.ClearFailuresByIP(ipaddress);
+         logonFailure.ClearFailuresByIP(first_address);
 
          int minutes = Configuration::Instance()->GetAutoBanMinutes();
-         if (minutes == 0)
+         if (minutes == 0 || first_address.GetAddress().is_loopback())
          {
-            // disconnect, but don't block.
+            // disconnect, but don't block. Programs on the server itself, such as web mail, log
+            // on for all of their users, who would otherwise be blocked together.
             disconnect = true;
             std::shared_ptr<Account> empty;
             return empty;
@@ -88,7 +93,7 @@ namespace HM
       }
 
       // logon failed, add new failure.
-      logonFailure.AddFailure(ipaddress);
+      logonFailure.AddFailure(first_address);
 
       std::shared_ptr<Account> empty;
       return empty;
@@ -118,8 +123,12 @@ namespace HM
       std::shared_ptr<SecurityRange> pSecurityRange = std::shared_ptr<SecurityRange>(new SecurityRange);
       pSecurityRange->SetName(GetIPRangeName_(username));
       pSecurityRange->SetPriority(100);
-      pSecurityRange->SetLowerIP(ipaddress);
-      pSecurityRange->SetUpperIP(ipaddress);
+      IPAddress first_address;
+      IPAddress last_address;
+      GetClientRange_(ipaddress, first_address, last_address);
+
+      pSecurityRange->SetLowerIP(first_address);
+      pSecurityRange->SetUpperIP(last_address);
       pSecurityRange->SetExpires(true);
       pSecurityRange->SetExpiresTime(dt);
       PersistentSecurityRange::SaveObject(pSecurityRange);
@@ -127,7 +136,37 @@ namespace HM
 
    }      
 
-   String 
+   void
+   AccountLogon::GetClientRange_(const IPAddress &address, IPAddress &first, IPAddress &last)
+   {
+      boost::asio::ip::address value = address.GetAddress();
+
+      // An IPv4 client connected to an IPv6 socket.
+      if (value.is_v6() && value.to_v6().is_v4_mapped())
+         value = boost::asio::ip::make_address_v4(boost::asio::ip::v4_mapped, value.to_v6());
+
+      if (value.is_v4() || value.is_loopback())
+      {
+         first = IPAddress(value);
+         last = IPAddress(value);
+         return;
+      }
+
+      // A single IPv6 client normally has a /64, so blocking one address would have no effect.
+      boost::asio::ip::address_v6::bytes_type lower = value.to_v6().to_bytes();
+      boost::asio::ip::address_v6::bytes_type upper = lower;
+
+      for (size_t i = 8; i < lower.size(); i++)
+      {
+         lower[i] = 0;
+         upper[i] = 0xff;
+      }
+
+      first = IPAddress(boost::asio::ip::address_v6(lower));
+      last = IPAddress(boost::asio::ip::address_v6(upper));
+   }
+
+   String
    AccountLogon::GetIPRangeName_(const String &username)
    {
       String suggestion = "Auto-ban: " + username;

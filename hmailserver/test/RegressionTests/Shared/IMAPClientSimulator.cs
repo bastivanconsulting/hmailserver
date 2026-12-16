@@ -2,6 +2,7 @@
 // http://www.hmailserver.com
 
 using System;
+using System.Net;
 using System.Collections.Generic;
 using System.Threading;
 using NUnit.Framework;
@@ -15,6 +16,7 @@ namespace RegressionTests.Shared
    public class ImapClientSimulator
    {
       private readonly int _port = 143;
+      private readonly IPAddress _ipaddress = IPAddress.Parse("127.0.0.1");
       private readonly TcpConnection _tcpConnection;
 
       public ImapClientSimulator()
@@ -30,6 +32,11 @@ namespace RegressionTests.Shared
          Assert.IsTrue(SelectFolder(mailbox));
       }
 
+      public ImapClientSimulator(IPAddress ipaddress) : this()
+      {
+         _ipaddress = ipaddress;
+      }
+
       public ImapClientSimulator(bool useSSL, int port)
       {
          _tcpConnection = new TcpConnection(useSSL);
@@ -39,7 +46,7 @@ namespace RegressionTests.Shared
 
       public bool TestConnect(int iPort)
       {
-         var bRetVal = _tcpConnection.Connect(iPort);
+         var bRetVal = _tcpConnection.Connect(_ipaddress, iPort);
          _tcpConnection.Disconnect();
          return bRetVal;
       }
@@ -52,7 +59,7 @@ namespace RegressionTests.Shared
 
       public string Connect()
       {
-         _tcpConnection.Connect(_port);
+         _tcpConnection.Connect(_ipaddress, _port);
          var sData = _tcpConnection.Receive();
 
          return sData;

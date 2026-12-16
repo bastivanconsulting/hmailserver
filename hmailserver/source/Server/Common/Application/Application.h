@@ -58,7 +58,7 @@ namespace HM
 
       std::shared_ptr<WorkQueue> GetMaintenanceWorkQueue();
       std::shared_ptr<WorkQueue> GetAsyncWorkQueue();
-      std::shared_ptr<IOService> GetIOService() {return io_service_; }
+      std::shared_ptr<IOService> GetIOService() {return std::atomic_load(&io_service_); }
       // The random work queue can run any task.
 
       std::shared_ptr<NotificationServer> GetNotificationServer();

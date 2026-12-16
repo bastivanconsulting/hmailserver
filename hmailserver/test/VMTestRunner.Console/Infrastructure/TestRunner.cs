@@ -72,7 +72,7 @@ namespace VMTestRunner.Console
          string softwareUnderTestFullPath = _softwareUnderTest;
          string softwareUnderTestName = Path.GetFileName(softwareUnderTestFullPath);
 
-         string softwareUnderTestSilentParmas = $"/SILENT /LOG=\"{SetupLogPath}\"";
+         string softwareUnderTestSilentParmas = $"/SILENT /ADMINPASSWORD=testar /LOG=\"{SetupLogPath}\"";
 
          string sslFolder = Path.Combine(TestSettings.GetTestFolder(), "SSL examples");
 

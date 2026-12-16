@@ -8,6 +8,7 @@
 #include <iterator>
 #include <stdexcept>
 
+#include <aclapi.h>
 #include <sddl.h>
 
 #ifdef _DEBUG
@@ -55,33 +56,78 @@ namespace HM
 
          return result;
       }
+
+      // The caller frees the result with LocalFree. Nothing is inherited from the directory
+      // above, while the files in a directory inherit its permissions.
+      PSECURITY_DESCRIPTOR CreatePermissions(const String &path, bool is_directory)
+      {
+         const String entry = is_directory ? _T("(A;OICI;FA;;;") : _T("(A;;FA;;;");
+
+         String permissions = _T("D:P") + entry + _T("SY)") + entry + _T("BA)");
+
+         String account = GetCurrentAccount();
+         if (!account.IsEmpty())
+            permissions += entry + account + _T(")");
+
+         PSECURITY_DESCRIPTOR result = nullptr;
+         if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(permissions.c_str(), SDDL_REVISION_1, &result, nullptr))
+            Fail("The permissions could not be created.", path);
+
+         return result;
+      }
    }
 
    void
    PrivateFile::EnsureDirectory(const String &path)
    {
-      // The files inherit the permissions, while nothing is inherited from the data directory.
-      String permissions = _T("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
-
-      String account = GetCurrentAccount();
-      if (!account.IsEmpty())
-         permissions += _T("(A;OICI;FA;;;") + account + _T(")");
-
       SECURITY_ATTRIBUTES attributes = {};
       attributes.nLength = sizeof(attributes);
-
-      if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(permissions.c_str(), SDDL_REVISION_1, &attributes.lpSecurityDescriptor, nullptr))
-         Fail("The permissions could not be created.", path);
+      attributes.lpSecurityDescriptor = CreatePermissions(path, true);
 
       BOOL created = CreateDirectoryW(path.c_str(), &attributes);
       DWORD error = GetLastError();
 
       LocalFree(attributes.lpSecurityDescriptor);
 
-      if (!created && error != ERROR_ALREADY_EXISTS)
+      if (created)
+         return;
+
+      if (error != ERROR_ALREADY_EXISTS)
       {
          SetLastError(error);
          Fail("The directory could not be created.", path);
+      }
+
+      Protect(path);
+   }
+
+   void
+   PrivateFile::Protect(const String &path)
+   {
+      DWORD file_attributes = GetFileAttributesW(path.c_str());
+      if (file_attributes == INVALID_FILE_ATTRIBUTES)
+         Fail("The permissions could not be changed.", path);
+
+      PSECURITY_DESCRIPTOR descriptor = CreatePermissions(path, (file_attributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
+
+      BOOL present = FALSE;
+      BOOL defaulted = FALSE;
+      PACL list = nullptr;
+      DWORD error = ERROR_INVALID_ACL;
+
+      // Unlike SetFileSecurity, this also updates what the files in a directory inherit.
+      if (GetSecurityDescriptorDacl(descriptor, &present, &list, &defaulted) && present)
+      {
+         error = SetNamedSecurityInfoW(const_cast<LPWSTR>(path.c_str()), SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, list, nullptr);
+      }
+
+      LocalFree(descriptor);
+
+      if (error != ERROR_SUCCESS)
+      {
+         SetLastError(error);
+         Fail("The permissions could not be changed.", path);
       }
    }
 

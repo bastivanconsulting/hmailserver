@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Bastivan Consulting SAS.
 
+using System;
 using System.Drawing;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -15,6 +16,11 @@ namespace hMailServer.Administrator
    [System.ComponentModel.DesignerCategory("Code")]
    internal class formReadMessage : ThemedForm
    {
+      // More than this is not readable in a window, and a message could be made to take
+      // a very long time to show.
+      private const int MaxLength = 200000;
+      private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
+
       public formReadMessage(hMailServer.Message message)
       {
          Text = "Message";
@@ -91,6 +97,9 @@ namespace hMailServer.Administrator
          if (string.IsNullOrEmpty(text) || text.Trim().Length == 0)
             text = RemoveTags(message.HTMLBody ?? "");
 
+         if (text.Length > MaxLength)
+            text = text.Substring(0, MaxLength) + "\n\n[...]";
+
          // The text box only understands complete line breaks.
          return text.Replace("\r\n", "\n").Replace("\n", "\r\n");
       }
@@ -99,12 +108,22 @@ namespace hMailServer.Administrator
       {
          const RegexOptions options = RegexOptions.IgnoreCase | RegexOptions.Singleline;
 
-         string text = Regex.Replace(html, @"<(script|style|head)\b.*?</\1\s*>", "", options);
-         text = Regex.Replace(text, @"\s+", " ");
-         text = Regex.Replace(text, @"<(br|/p|/div|/tr|/h\d|/li)\b[^>]*>", "\n", options);
-         text = Regex.Replace(text, "<[^>]*>", "", options);
+         if (html.Length > MaxLength)
+            html = html.Substring(0, MaxLength);
 
-         return WebUtility.HtmlDecode(text).Trim();
+         try
+         {
+            string text = Regex.Replace(html, @"<(script|style|head)\b.*?</\1\s*>", "", options, Timeout);
+            text = Regex.Replace(text, @"\s+", " ", options, Timeout);
+            text = Regex.Replace(text, @"<(br|/p|/div|/tr|/h\d|/li)\b[^<>]*>", "\n", options, Timeout);
+            text = Regex.Replace(text, "<[^<>]*>", "", options, Timeout);
+
+            return WebUtility.HtmlDecode(text).Trim();
+         }
+         catch (RegexMatchTimeoutException)
+         {
+            return html;
+         }
       }
    }
 }

@@ -5,6 +5,8 @@
 #include "AcmeClient.h"
 #include "CertificateFile.h"
 
+#include <chrono>
+#include <future>
 #include <sstream>
 #include <stdexcept>
 #include <thread>
@@ -286,6 +288,8 @@ namespace HM
       };
    }
 
+   const char *const AcmeClient::DefaultChallengeUrl = "http://+:80/.well-known/acme-challenge/";
+
    std::string
    AcmeClient::CreateAccountKey()
    {
@@ -381,6 +385,47 @@ namespace HM
 
    AcmeClient::Response
    AcmeClient::Send_(const std::string &method, const std::string &url, const std::string &body)
+   //---------------------------------------------------------------------------()
+   // DESCRIPTION:
+   // Sends the request on a thread of its own, since it can take a minute before
+   // it fails. Meanwhile this thread can be interrupted, for example since the
+   // server is being stopped. The answer is then ignored.
+   //---------------------------------------------------------------------------()
+   {
+      HINTERNET session = WinHttpOpen(L"hMailV2", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+      CheckInternet(session != nullptr, url);
+
+      WinHttpSetTimeouts(session, 15000, 15000, 30000, 30000);
+
+      // Shared, since the thread can outlive this function if it doesn't end in time.
+      std::shared_ptr<std::promise<Response>> promise = std::make_shared<std::promise<Response>>();
+      std::future<Response> future = promise->get_future();
+
+      std::thread sender([promise, session, method, url, body]
+      {
+         try
+         {
+            promise->set_value(SendAndWait_(session, method, url, body));
+         }
+         catch (...)
+         {
+            promise->set_exception(std::current_exception());
+         }
+
+         WinHttpCloseHandle(session);
+      });
+
+      // Nothing in the thread refers to this object, so it does not have to be waited for.
+      sender.detach();
+
+      while (future.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready)
+         options_.wait(50);
+
+      return future.get();
+   }
+
+   AcmeClient::Response
+   AcmeClient::SendAndWait_(void *session, const std::string &method, const std::string &url, const std::string &body)
    {
       std::wstring wide_url = ToWide(url);
 
@@ -394,12 +439,7 @@ namespace HM
       std::wstring host(parts.lpszHostName, parts.dwHostNameLength);
       std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength + parts.dwExtraInfoLength);
 
-      InternetHandle session(WinHttpOpen(L"hMailV2", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
-      CheckInternet(session.handle != nullptr, url);
-
-      WinHttpSetTimeouts(session.handle, 15000, 15000, 30000, 30000);
-
-      InternetHandle connection(WinHttpConnect(session.handle, host.c_str(), parts.nPort, 0));
+      InternetHandle connection(WinHttpConnect(session, host.c_str(), parts.nPort, 0));
       CheckInternet(connection.handle != nullptr, url);
 
       InternetHandle request(WinHttpOpenRequest(connection.handle, ToWide(method).c_str(), path.c_str(), nullptr, WINHTTP_NO_REFERER,
