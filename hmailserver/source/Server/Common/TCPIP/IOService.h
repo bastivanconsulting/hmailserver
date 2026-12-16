@@ -1,0 +1,53 @@
+// Copyright (c) 2010 Martin Knafve / hMailServer.com.  
+// http://www.hmailserver.com
+
+#pragma once
+
+#include <Boost\function.hpp>
+#include "../Application/SessionManager.h"
+#include "../Threading/Task.h"
+#include "../Util/Event.h"
+
+#include "SocketConstants.h"
+
+
+
+namespace HM
+{
+   class TCPServer;
+
+   class IOService : public Task
+   {
+   public:
+      IOService(void);
+      ~IOService(void);
+
+      void DoWork();
+
+      void Initialize();
+
+      // Session types
+      bool RegisterSessionType(SessionType st);
+
+      boost::asio::io_context &GetIOContext();
+      boost::asio::ssl::context &GetClientContext();
+
+      // Uses the current content of the certificate files for new connections.
+      void ReloadCertificates();
+   private:
+
+      const String asynchronous_tasks_queue_;
+
+      std::set<SessionType> session_types_;
+      boost::asio::io_context io_context_;
+
+      boost::mutex tcp_servers_mutex_;
+      std::vector<std::shared_ptr<TCPServer> > tcp_servers_;
+
+      boost::condition_variable do_work_dummy;
+
+      boost::asio::ssl::context client_context_;
+   };
+
+
+}

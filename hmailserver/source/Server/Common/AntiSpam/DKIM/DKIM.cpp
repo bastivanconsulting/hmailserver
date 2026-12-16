@@ -1,0 +1,896 @@
+// Copyright (c) 2010 Martin Knafve / hMailServer.com.  
+// http://www.hmailserver.com
+
+#include "stdafx.h"
+
+#include "DKIM.h"
+#include "DKIMParameters.h"
+#include "DKIMKey.h"
+
+#include "../../Util/Hashing/HashCreator.h"
+#include "../../Util/Encoding/Base64.h"
+#include "../../BO/Message.h"
+#include "../../Mime/MimeCode.h"
+#include "../../Mime/Mime.h"
+#include "../../TCPIP/DNSResolver.h"
+#include "../../Util/TraceHeaderWriter.h"
+#include "../../Util/FileUtilities.h"
+#include "../../Persistence/PersistentMessage.h"
+
+#ifdef _DEBUG
+#define DEBUG_NEW new(_NORMAL_BLOCK, __FILE__, __LINE__)
+#define new DEBUG_NEW
+#endif
+
+namespace HM
+{
+   std::vector<AnsiString> DKIM::recommendedHeaderFields_;
+
+   DKIM::DKIM()
+   {
+
+   }
+
+   void 
+   DKIM::Initialize()
+   {
+      recommendedHeaderFields_.push_back("From");
+      recommendedHeaderFields_.push_back("Sender");
+      recommendedHeaderFields_.push_back("Reply-To");
+      recommendedHeaderFields_.push_back("Subject");
+      recommendedHeaderFields_.push_back("Date");
+      recommendedHeaderFields_.push_back("Message-ID");
+      recommendedHeaderFields_.push_back("To");
+      recommendedHeaderFields_.push_back("CC");
+      recommendedHeaderFields_.push_back("MIME-Version");
+
+      recommendedHeaderFields_.push_back("Content-Type");
+      recommendedHeaderFields_.push_back("Content-Transfer-Encoding");
+      recommendedHeaderFields_.push_back("Content-ID");
+      recommendedHeaderFields_.push_back("Content-Description");
+
+      recommendedHeaderFields_.push_back("Resent-Date");
+      recommendedHeaderFields_.push_back("Resent-From");
+      recommendedHeaderFields_.push_back("Resent-Sender");
+      recommendedHeaderFields_.push_back("Resent-To");
+      recommendedHeaderFields_.push_back("Resent-Cc");
+      recommendedHeaderFields_.push_back("Resent-Message-ID");
+
+      recommendedHeaderFields_.push_back("In-Reply-To");
+      recommendedHeaderFields_.push_back("References");
+
+      recommendedHeaderFields_.push_back("List-Id");
+      recommendedHeaderFields_.push_back("List-Help");
+      recommendedHeaderFields_.push_back("List-Unsubscribe");
+      recommendedHeaderFields_.push_back("List-Unsubscribe-Post");
+      recommendedHeaderFields_.push_back("List-Subscribe");
+      recommendedHeaderFields_.push_back("List-Post");
+      recommendedHeaderFields_.push_back("List-Owner");
+      recommendedHeaderFields_.push_back("List-Archive");
+
+      // Addition for CSA-Compliant Mail Headers
+      recommendedHeaderFields_.push_back("X-CSA-Complaints");
+   }
+
+   // helper.
+   EVP_PKEY*
+   _GetPublicKey(const AnsiString &keyData, bool ed25519)
+   {
+      // base64 decode the public key.
+      AnsiString publicKeyData = Base64::Decode(keyData, keyData.GetLength());
+      const unsigned char * publicKeyDataPointer = (const unsigned char*) publicKeyData.GetBuffer();
+
+      // RFC 8463, 4.2: an Ed25519 key is published without the ASN.1 structure used for RSA.
+      if (ed25519)
+         return EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519, NULL, publicKeyDataPointer, publicKeyData.GetLength());
+
+      return d2i_PUBKEY(NULL, &publicKeyDataPointer, publicKeyData.GetLength());
+   }
+
+   // RFC 8463, 3: what is signed using Ed25519 is the SHA-256 hash of the header.
+   bool
+   _GetHeaderHash(const AnsiString &canonicalizedHeader, unsigned char (&hash)[32])
+   {
+      unsigned int length = 0;
+      return EVP_Digest(canonicalizedHeader.c_str(), canonicalizedHeader.GetLength(), hash, &length, EVP_sha256(), NULL) == 1;
+   }
+
+   bool
+   DKIM::Sign(std::shared_ptr<Message> message,
+              const AnsiString &header,
+              const AnsiString &domain,
+              const AnsiString &selector,
+              const String &privateKey,
+              Canonicalization::CanonicalizeMethod headerMethod,
+              Canonicalization::CanonicalizeMethod bodyMethod)
+   {
+
+      std::shared_ptr<Canonicalization> bodyCanonicalization = CreateCanonicalization_(bodyMethod);
+      std::shared_ptr<Canonicalization> headerCanonicalization = CreateCanonicalization_(headerMethod);
+
+      if (!bodyCanonicalization || !headerCanonicalization)
+      {
+         ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5307, "DKIM::Sign", "Creation of canonicalization method failed.");
+         return false;
+      }
+
+      const String fileName = PersistentMessage::GetFileName(message);
+
+      if (FileUtilities::FileSize(fileName) > MaxFileSize)
+      {
+         LOG_DEBUG("Message was not signed using DKIM since the size of the message exceeded the max DKIM size of 50MB.");
+         return true;
+      }
+
+      MimeHeader mimeHeader;
+      mimeHeader.Load(header.c_str(), header.GetLength(), false);
+
+      if (HasSignatureForDomain_(mimeHeader, domain))
+      {
+         LOG_DEBUG("Skipping DKIM signing: message already carries a DKIM-Signature for domain " + String(domain));
+         return true;
+      }
+
+      String messageBody = bodyCanonicalization->CanonicalizeBody(PersistentMessage::LoadBody(fileName));
+
+      EVP_PKEY *loadedKey = DKIMKey::Load(privateKey);
+      if (loadedKey == NULL)
+      {
+         ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5310, "DKIM::Sign", Formatter::Format("Unable to read the private key file {0}.", privateKey));
+         return false;
+      }
+
+      // Frees the key no matter how this function is left.
+      std::shared_ptr<EVP_PKEY> key(loadedKey, EVP_PKEY_free);
+
+      int keyType = EVP_PKEY_get_base_id(key.get());
+      if (keyType != EVP_PKEY_RSA && keyType != EVP_PKEY_ED25519)
+      {
+         ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5310, "DKIM::Sign", "The private key is neither an RSA key nor an Ed25519 key.");
+         return false;
+      }
+
+      if (keyType == EVP_PKEY_RSA && EVP_PKEY_get_bits(key.get()) < 1024)
+      {
+         ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5310, "DKIM::Sign", "The RSA key is shorter than 1024 bits. Receivers ignore signatures made with such keys.");
+         return false;
+      }
+
+      // SHA-1 may no longer be used for signing (RFC 8301, 3.1).
+      HashCreator shaer(HashCreator::SHA256);
+      String bodyHash = shaer.GenerateHashNoSalt(messageBody, HashCreator::base64);
+
+      std::pair<AnsiString, AnsiString> dummySignatureField;
+
+      AnsiString fieldList;
+      AnsiString canonicalizedHeader = headerCanonicalization->CanonicalizeHeader(header, dummySignatureField, recommendedHeaderFields_, fieldList);
+   
+      String tagV = "1";
+      String tagA = keyType == EVP_PKEY_ED25519 ? "ed25519-sha256" : "rsa-sha256";
+      String tagC = headerMethod == Canonicalization::Simple ? "simple/" : "relaxed/";
+      tagC.append(bodyMethod == Canonicalization::Simple ? _T("simple") : _T("relaxed"));
+      String tagQ = "dns/txt";
+
+      String tagDomain = domain;
+      String tagSelector = selector;
+
+      String headerValue = BuildSignatureHeader_(tagA, tagDomain, tagSelector, tagC, tagQ, fieldList, bodyHash, "");
+      
+      canonicalizedHeader += headerCanonicalization->CanonicalizeHeaderLine("DKIM-Signature", headerValue);
+
+      AnsiString signatureString = SignHash_(key.get(), canonicalizedHeader);
+      if (signatureString == "")
+      {
+         ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5308, "DKIM::Sign", "Failed to create signature.");
+         return false;
+      }
+      
+      headerValue = BuildSignatureHeader_(tagA, tagDomain, tagSelector, tagC, tagQ, fieldList, bodyHash, signatureString);
+
+      // output to file.
+      std::vector<std::pair<AnsiString, AnsiString> > fieldsToWrite;
+      fieldsToWrite.push_back(std::make_pair("DKIM-Signature", headerValue));
+
+      TraceHeaderWriter writer;
+      bool result = writer.Write(fileName, message, fieldsToWrite);
+
+    
+      //   debugging code.
+      /*
+         bool immediateVerification = false;
+         if (immediateVerification)
+         {
+            if (!Verify(message))
+            {
+               assert(0);
+            }
+         }
+      */
+
+      return result;
+
+   }
+
+   AnsiString
+   DKIM::SignHash_(EVP_PKEY *privateKey, const AnsiString &canonicalizedHeader)
+   {
+      bool ed25519 = EVP_PKEY_get_base_id(privateKey) == EVP_PKEY_ED25519;
+
+      const unsigned char *data = (const unsigned char*) canonicalizedHeader.c_str();
+      size_t dataLength = canonicalizedHeader.GetLength();
+
+      unsigned char hash[32];
+      if (ed25519)
+      {
+         if (!_GetHeaderHash(canonicalizedHeader, hash))
+            return "";
+
+         data = hash;
+         dataLength = sizeof(hash);
+      }
+
+      std::vector<unsigned char> signature(EVP_PKEY_get_size(privateKey));
+      size_t signatureLength = signature.size();
+
+      EVP_MD_CTX *context = EVP_MD_CTX_new();
+
+      // Ed25519 has its own hash algorithm built in, and does not accept another one.
+      bool success = context != NULL &&
+         EVP_DigestSignInit(context, NULL, ed25519 ? NULL : EVP_sha256(), NULL, privateKey) == 1 &&
+         EVP_DigestSign(context, signature.data(), &signatureLength, data, dataLength) == 1;
+
+      EVP_MD_CTX_free(context);
+
+      if (!success)
+      {
+         ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5311, "DKIM::SignHash_", "Failed to sign the message.");
+         return "";
+      }
+
+      return Base64::Encode((const char*) signature.data(), (int) signatureLength);
+   }
+
+   /*
+      Returns one of the following
+      Neutral - Undecided
+      Pass - Signature verified properly.
+      TempFail - Failed to verify signature, potentially a local problem.
+      PermFail - Failed to verify signature.
+
+   */
+   DKIM::Result
+   DKIM::Verify(const String &fileName)
+   {
+      std::vector<std::pair<AnsiString, Result> > signatureResults;
+      return Verify(fileName, signatureResults);
+   }
+
+   DKIM::Result
+   DKIM::Verify(const String &fileName, std::vector<std::pair<AnsiString, Result> > &signatureResults)
+   {
+      signatureResults.clear();
+
+      if (FileUtilities::FileSize(fileName) > MaxFileSize)
+         return Neutral;
+
+      AnsiString messageHeader = PersistentMessage::LoadHeader(fileName);
+      MimeHeader mimeHeader;
+      mimeHeader.Load(messageHeader.GetBuffer(), messageHeader.GetLength(), false);
+
+      std::vector<std::pair<AnsiString, AnsiString> > signatureFields = GetSignatureFields(mimeHeader);
+
+      if (signatureFields.size() == 0)
+      {
+         // No signatures in message.
+         return Neutral;
+      }
+
+      Result result = Neutral;
+      bool anySignaturePassed = false;
+
+      typedef std::pair<AnsiString, AnsiString> HeaderField;
+      for (HeaderField signatureField : signatureFields)
+      {
+         if (signatureResults.size() >= MaxSignatureCount)
+         {
+            LOG_DEBUG("DKIM: Stopped verifying signatures since the maximum number of signatures has been reached.");
+            break;
+         }
+
+         Result signatureResult = VerifySignature_(fileName, messageHeader, signatureField);
+
+         signatureResults.push_back(std::make_pair(GetSignatureDomain_(signatureField.second), signatureResult));
+
+         // Keep the strongest failure, so a later neutral signature can't hide it.
+         if (signatureResult == Pass)
+            anySignaturePassed = true;
+         else if (signatureResult == PermFail || (signatureResult == TempFail && result == Neutral))
+            result = signatureResult;
+      };
+
+      return anySignaturePassed ? Pass : result;
+   }
+
+   AnsiString
+   DKIM::GetSignatureDomain_(AnsiString headerValue)
+   {
+      MimeField::UnfoldField(headerValue);
+
+      DKIMParameters signatureParams;
+      signatureParams.Load(headerValue);
+
+      return signatureParams.GetValue("d");
+   }
+
+   // The t= tag is a colon-separated list of flags.
+   bool
+   DKIM::HasFlag_(const AnsiString &flags, const AnsiString &flag)
+   {
+      for (AnsiString item : StringParser::SplitString(flags, ":"))
+      {
+         item.Trim();
+         if (item == flag)
+            return true;
+      }
+
+      return false;
+   }
+
+   DKIM::Result 
+   DKIM::VerifySignature_(const String &fileName, const AnsiString &messageHeader, std::pair<AnsiString, AnsiString> signatureField)
+   {
+      AnsiString headerValue = signatureField.second;
+
+      // Unfold the value before trying to parse it. Otherwise it will contain
+      // \t, \r\n which DKIMParameters doesn't take into account.
+      MimeField::UnfoldField(headerValue);
+
+      DKIMParameters signatureParams;
+      signatureParams.Load (headerValue);
+
+      if (!ValidateHeaderContents_(signatureParams))
+      {
+         // Skip this header.
+         return Neutral;
+      }
+
+      std::shared_ptr<Canonicalization> headerCanonicalization;
+      std::shared_ptr<Canonicalization> bodyCanonicalization;
+
+      AnsiString method = signatureParams.GetValue("c");
+      AnsiString headerMethod;
+      AnsiString bodyMethod;
+
+      if (method == "")
+      {
+         headerMethod = "simple";
+         bodyMethod = "simple";
+      }
+      else
+      {
+         int slashPos = method.Find("/");
+         if (slashPos >= 0)
+         {
+            headerMethod = method.Mid(0, slashPos);
+            bodyMethod = method.Mid(slashPos + 1);
+         }
+         else
+         {
+            headerMethod = method;
+            bodyMethod = "simple";
+         }
+      }
+
+      if (!IsValidCanonicalization_(headerMethod) || !IsValidCanonicalization_(bodyMethod))
+      {
+         LOG_DEBUG("DKIM: Header in message incomplete. Unsupported canonicalization. Aborting DKIM test.");
+         return Neutral;
+      }
+
+      if (headerMethod == "simple")
+         headerCanonicalization = std::shared_ptr<SimpleCanonicalization>(new SimpleCanonicalization) ;
+      else
+         headerCanonicalization = std::shared_ptr<RelaxedCanonicalization>(new RelaxedCanonicalization) ;
+
+      if (bodyMethod == "simple")
+         bodyCanonicalization = std::shared_ptr<SimpleCanonicalization>(new SimpleCanonicalization) ;
+      else
+         bodyCanonicalization = std::shared_ptr<RelaxedCanonicalization>(new RelaxedCanonicalization) ;
+
+      AnsiString publicKeyString;
+      AnsiString flags;
+      Result res = RetrievePublicKey_(signatureParams, publicKeyString, flags);
+      if (res != Pass)
+      {
+         LOG_DEBUG("DKIM: Retrieval of public key failed.");
+         return res;
+      }
+
+      bool testMode = HasFlag_(flags, "y");
+
+      if (testMode)
+      {
+         LOG_DEBUG("DKIM: Domain is in test mode. Results of this signature test won't have any effect.");
+      }
+
+      if (!ValidateBodyHash_(fileName, signatureParams, bodyCanonicalization))
+      {
+         LOG_DEBUG("DKIM: Validation of body hash failed.");
+         return testMode ? Neutral : PermFail;
+      }
+
+      AnsiString tagH = signatureParams.GetValue("h");
+      AnsiString tagA = signatureParams.GetValue("a");
+
+      std::vector<AnsiString> headerFields = StringParser::SplitString(tagH,":");
+
+      AnsiString fieldList;
+      AnsiString canonicalizedHeader = headerCanonicalization->CanonicalizeHeader(messageHeader, signatureField, headerFields, fieldList);
+
+      /*
+         body-hash = hash-alg(canon_body)
+         header-hash = hash-alg(canon_header || DKIM-SIG)
+         signature = sig-alg(header-hash, key)
+      */
+
+      AnsiString tagB = signatureParams.GetValue("b");
+      
+
+      Result result = VerifyHeaderHash_(canonicalizedHeader, tagA, tagB, publicKeyString);
+
+      return testMode ? Neutral : result;
+   }
+
+   DKIM::Result
+   DKIM::VerifyHeaderHash_(AnsiString canonicalizedHeader, const AnsiString &tagA, AnsiString &tagB, const AnsiString &publicKeyString)
+   {
+      Result result = PermFail;
+
+      // base64 decode the public key.
+      bool ed25519 = tagA == "ed25519-sha256";
+      EVP_PKEY *publicKey = _GetPublicKey(publicKeyString, ed25519);
+      if (!publicKey)
+      {
+         // unable to extract public key from record. broken?
+         LOG_DEBUG("DKIM: Unable to base64 decode public key found in DNS record. Key: " + publicKeyString);
+         return result;
+      }
+
+      if (!ed25519 && (EVP_PKEY_get_base_id(publicKey) != EVP_PKEY_RSA || EVP_PKEY_get_bits(publicKey) < 1024))
+      {
+         // RFC 8301, 3.2: signatures made with RSA keys of less than 1024 bits are not valid.
+         LOG_DEBUG("DKIM: The public key is not an RSA key of at least 1024 bits.");
+         EVP_PKEY_free(publicKey);
+         return result;
+      }
+
+      // base64 decode the signature. we're working with binary
+      // data here so we can't store it in a normal string.
+      MimeCodeBase64 encoder;
+      encoder.SetInput(tagB.GetBuffer(), tagB.GetLength(), false);
+
+      AnsiString signature;
+      encoder.GetOutput(signature);
+
+      const unsigned char *data = (const unsigned char*) canonicalizedHeader.c_str();
+      size_t dataLength = canonicalizedHeader.GetLength();
+
+      unsigned char hash[32];
+      if (ed25519 && _GetHeaderHash(canonicalizedHeader, hash))
+      {
+         data = hash;
+         dataLength = sizeof(hash);
+      }
+
+      EVP_MD_CTX *context = EVP_MD_CTX_new();
+
+      if (context != NULL &&
+          EVP_DigestVerifyInit(context, NULL, ed25519 ? NULL : EVP_sha256(), NULL, publicKey) == 1 &&
+          EVP_DigestVerify(context, (const unsigned char*) signature.c_str(), signature.GetLength(), data, dataLength) == 1)
+      {
+         LOG_DEBUG("DKIM: Message passed validation.");
+         result = Pass;
+      }
+      else
+      {
+         LOG_DEBUG("DKIM: Header verification failed.");
+      }
+
+      EVP_MD_CTX_free(context);
+      EVP_PKEY_free(publicKey);
+
+      return result;
+   }
+
+   bool 
+   DKIM::ValidateBodyHash_(const String &fileName, const DKIMParameters &signatureParams, std::shared_ptr<Canonicalization> canonicalization)
+   {
+      AnsiString tagBH = signatureParams.GetValue("bh");
+      
+      // Whitespace is ignored in this value and MUST be ignored when reassembling the original signature. 
+      tagBH.Replace(" ", "");
+
+      AnsiString messageBody = canonicalization->CanonicalizeBody(PersistentMessage::LoadBody(fileName));
+
+      AnsiString tagBodyLengthCount = signatureParams.GetValue("l");
+      if (!tagBodyLengthCount.IsEmpty())
+      {
+         if (!StringParser::IsNumeric(tagBodyLengthCount))
+            return false;
+
+         int trimmedBodyLength = atoi(tagBodyLengthCount);
+         if (trimmedBodyLength > messageBody.GetLength())
+            return false;
+
+         messageBody = messageBody.Mid(0, trimmedBodyLength);
+      }
+      
+      HashCreator shaer (HashCreator::SHA256);
+      AnsiString bodyHash = shaer.GenerateHashNoSalt(messageBody, HashCreator::base64);
+
+      if (tagBH.IsEmpty() || tagBH.Compare(bodyHash) != 0)
+         return false;
+
+      return true;
+
+   }
+
+   bool
+   DKIM::ValidateHeaderContents_(const DKIMParameters &signatureParams)
+   {
+      AnsiString tagH = signatureParams.GetValue("h");
+      /*
+         Verifiers MUST ignore DKIM-Signature header fields with a "v=" tag
+         that is inconsistent with this specification and return PERMFAIL
+         (incompatible version).
+      */
+
+      AnsiString tagV = signatureParams.GetValue("v");
+      if (tagV != "1")
+      {
+         LOG_DEBUG("DKIM: Header in message incomplete. Unsupported version. Aborting DKIM test.");
+         return false;
+      }
+
+      AnsiString tagQ = signatureParams.GetValue("q");
+      if (tagQ != "" && tagQ != "dns/txt")
+      {
+         LOG_DEBUG("DKIM: Header in message incomplete. Unsupported query method. Aborting DKIM test.");
+         return false; // unsupported method.
+      }
+
+      /*
+         If any tag listed as "required" in Section 3.5 is omitted from the
+         DKIM-Signature header field, the verifier MUST ignore the DKIM-
+         Signature header field and return PERMFAIL (signature missing
+         required tag).
+      */
+
+      AnsiString tagA = signatureParams.GetValue("a");
+
+      if (tagA.IsEmpty()) return false;
+      if (signatureParams.GetValue("b").IsEmpty()) return false;
+      if (signatureParams.GetValue("bh").IsEmpty()) return false;
+      if (signatureParams.GetValue("d").IsEmpty()) return false;
+      if (tagH.IsEmpty()) return false;
+
+      // RFC 8301, 3.1: signatures using rsa-sha1 are treated as if they were not there.
+      if (tagA != "rsa-sha256" && tagA != "ed25519-sha256")
+      {
+         LOG_DEBUG("DKIM: Header in message incomplete. Unsupported algorithm. Aborting DKIM test.");
+         return false;
+      }
+
+      /*
+         Verifiers MUST confirm that the domain specified in the "d=" tag is
+         the same as or a parent domain of the domain part of the "i=" tag.
+         If not, the DKIM-Signature header field MUST be ignored and the
+         verifier should return PERMFAIL (domain mismatch).
+      */
+
+      AnsiString tagD = signatureParams.GetValue("d");
+      AnsiString tagI = signatureParams.GetValue("i");
+
+      if (!tagI.IsEmpty())
+      {
+         AnsiString tagIDomain = StringParser::ExtractDomain(tagI);
+         if (tagIDomain.CompareNoCase(tagD) != 0 && !tagIDomain.EndsWith("." + tagD))
+         {
+            String sMessage;
+            sMessage.Format(_T("DKIM: Header in message incomplete. Tag I mismatch (%s - %s). Aborting DKIM test."), String(tagD).c_str(), String(tagIDomain).c_str());
+            LOG_DEBUG(sMessage);
+
+            return false;
+         }
+      }
+
+      /*
+         If the "h=" tag does not include the From header field, the verifier
+         MUST ignore the DKIM-Signature header field and return PERMFAIL (From
+         field not signed).
+      */
+
+      bool found = false;
+      std::vector<AnsiString> headerFields = StringParser::SplitString(tagH,":");
+      for (AnsiString headerField : headerFields)
+      {
+         headerField.Trim();
+         headerField.ToLower();
+         if (headerField == "from")
+         {
+            found = true;
+            break;
+         }
+      }
+
+      if (!found)
+      {
+         LOG_DEBUG("DKIM: Header in message incomplete. From field not found. Aborting DKIM test.");
+         return false;
+      }
+
+      return true;
+   }
+
+   bool
+   DKIM::IsValidCanonicalization_(const AnsiString &method)
+   {
+      return method == "simple" || method == "relaxed";
+   }
+
+   DKIM::Result
+   DKIM::RetrievePublicKey_(const DKIMParameters &signatureParams, AnsiString &publicKey, AnsiString &flags)
+   {
+      // 6.1.2.  Get the Public Key
+      AnsiString tagDomain = signatureParams.GetValue("d");
+      AnsiString tagSelector = signatureParams.GetValue("s");
+      AnsiString keyName = tagSelector + "._domainkey." + tagDomain;
+
+      std::vector<String> results;
+      DNSResolver resolver;
+      if (!resolver.GetTXTRecords(keyName, results))
+      {
+         LOG_DEBUG("DKIM: Error when retrieving public key. Failed to do DNS/TXT lookup.");
+         return TempFail;
+      }
+
+      if (results.size() == 0)
+      {
+         /*
+            3.  If the query for the public key fails because the corresponding
+            key record does not exist, the verifier MUST immediately return
+            PERMFAIL (no key for signature).
+         */
+
+         LOG_DEBUG("DKIM: Error when retrieving public key. No key for signature.");
+         return PermFail;
+      }
+
+      /* example:
+         Line breaks won't actually exist.
+         k=rsa; t=y; p=MHwwDQYJKoZIhvcNAQEBBQADawAwaAJhAOFzgIeFCw/TN5euR2O/oMHz+rv97OjqCxwt
+                       Gk8BbiPnoNP3lYCF/147zz2B9gUWc9SFLAB1Dsrfd3yN5yiFdmK/KJ5ASv9oX0iNRJ9vGp
+                       JyM2IRZ8qSOCeQscnre5iVjwIDAQAB;
+      */
+      
+      AnsiString result = results[0];
+
+      DKIMParameters dnsKeyParams;
+      dnsKeyParams.Load(result);
+
+      if (!ValidateDNSEntry_(dnsKeyParams, signatureParams))
+      {
+         LOG_DEBUG("DKIM: Error when retrieving public key. Validation of DNS entry failed.");
+         return PermFail;
+      }
+
+      publicKey = dnsKeyParams.GetValue("p");
+
+      // An empty value means that this public key has been revoked. 
+      if (publicKey.IsEmpty())
+      {
+         LOG_DEBUG("DKIM: Error when retrieving public key. Public key has been revoked.");
+         return PermFail;
+      }
+
+      flags = dnsKeyParams.GetValue("t");
+
+      if (HasFlag_(flags, "s"))
+      {
+         /*
+            Flag: s
+            Any DKIM-Signature header fields using the "i=" tag MUST have
+            the same domain value on the right-hand side of the "@" in
+            the "i=" tag and the value of the "d=" tag. 
+         */
+         
+         AnsiString tagI = signatureParams.GetValue("i");
+
+         if (!tagI.IsEmpty())
+         {
+            AnsiString tagD = signatureParams.GetValue("d");
+            AnsiString tagIDomain = StringParser::ExtractDomain(tagI);
+            if (tagIDomain.CompareNoCase(tagD) != 0)
+            {
+               
+               String sMessage;
+               sMessage.Format(_T("DKIM: Header in message incomplete. Tag I mismatch (%s - %s). Aborting."), String(tagD).c_str(), String(tagIDomain).c_str());
+               LOG_DEBUG(sMessage);
+
+               return PermFail;
+            }
+         }
+      }
+      
+      return Pass;
+   }
+
+   bool 
+   DKIM::ValidateDNSEntry_(const DKIMParameters &entryParams, const DKIMParameters &headerParams)
+   {
+      if (entryParams.GetParamCount() == 0)
+         return false;
+
+      AnsiString tagV = entryParams.GetValue("v");
+      if (tagV != "" && tagV != "DKIM1")
+         return false;
+
+      AnsiString tagP = entryParams.GetValue("p");
+      if (tagP == "")
+         return false;
+
+      /*
+         If the "g=" tag in the public key does not match the Local-part
+         of the "i=" tag in the message signature header field, the
+         verifier MUST ignore the key record and return PERMFAIL
+         (inapplicable key).
+      */
+      AnsiString tagI = headerParams.GetValue("i");
+      AnsiString tagILocal = StringParser::ExtractAddress(tagI);
+      
+      if (entryParams.GetIsSet("g"))
+      {
+         AnsiString tagG = entryParams.GetValue("g");
+
+         if (tagILocal.IsEmpty())
+         {
+            /*
+               If the Local-part of the "i=" tag on the
+               message signature is not present, the "g=" tag must be "*" (valid
+               for all addresses in the domain) or the entire g= tag must be
+               omitted (which defaults to "g=*")
+            */
+
+            if (tagG != "*")
+               return false;
+         }
+         else
+         {
+            // case sensitive!
+            if (!StringParser::WildcardMatch(tagG, tagILocal))
+               return false;
+         }
+      }
+
+      // The type of the key must be the one the signature was made with. It defaults to RSA.
+      AnsiString tagK = entryParams.GetValue("k");
+      if (tagK.IsEmpty())
+         tagK = "rsa";
+
+      AnsiString signatureAlgorithm = headerParams.GetValue("a");
+      if (signatureAlgorithm.Find(tagK + "-") != 0)
+         return false;
+
+      /*
+         If the "h=" tag exists in the public key record and the hash
+         algorithm implied by the a= tag in the DKIM-Signature header
+         field is not included in the contents of the "h=" tag, the
+         verifier MUST ignore the key record and return PERMFAIL
+         (inappropriate hash algorithm).
+      */
+      AnsiString tagH = entryParams.GetValue("h");
+      if (!tagH.IsEmpty())
+      {
+         AnsiString tagA = headerParams.GetValue("a");
+         // The "a=" tag has the form "<key-type>-<hash>" (e.g. "rsa-sha256", "ed25519-sha256").
+         // Extract the hash portion after the first '-' to compare against the DNS "h=" list.
+         int dashPos = tagA.Find("-");
+         AnsiString usedHash = dashPos >= 0 ? tagA.Mid(dashPos + 1) : tagA;
+         if (tagH.Find(usedHash) < 0)
+            return false;
+      }
+
+      return true;
+   }
+
+   std::shared_ptr<Canonicalization> 
+   DKIM::CreateCanonicalization_(Canonicalization::CanonicalizeMethod method)
+   {
+      switch (method)
+      {
+      case Canonicalization::Simple:
+         return std::shared_ptr<Canonicalization>(new SimpleCanonicalization);
+      case Canonicalization::Relaxed:
+         return std::shared_ptr<Canonicalization>(new RelaxedCanonicalization);
+      }
+
+      std::shared_ptr<Canonicalization> pEmpty;
+      return pEmpty;
+   }
+
+   String 
+   DKIM::BuildSignatureHeader_(const String &tagA, const String &tagD, const String &tagS, const String &tagC, const String &tagQ, const String &fieldList, const String &bodyHash, const String &signatureString)
+   {
+      String headerValue;
+
+      if (signatureString.IsEmpty())
+      {
+         headerValue.Format(_T("v=1; a=%s; d=%s; s=%s;\r\n")
+            _T("\tc=%s; q=%s; h=%s;\r\n")
+            _T("\tbh=%s;\r\n")
+            _T("\tb="), tagA.c_str(), tagD.c_str(), tagS.c_str(), tagC.c_str(), tagQ.c_str(), String(fieldList).c_str(), bodyHash.c_str());
+      }
+      else
+      {
+         String splitSignatureString;
+         int lineLength = 250;
+         for (int i = 0; i < signatureString.GetLength(); i += lineLength)
+         {
+            if (splitSignatureString.GetLength() > 0)
+               splitSignatureString += "\r\n\t";
+
+            splitSignatureString += signatureString.Mid(i, lineLength);
+         }
+
+         headerValue.Format(_T("v=1; a=%s; d=%s; s=%s;\r\n")
+            _T("\tc=%s; q=%s; h=%s;\r\n")
+            _T("\tbh=%s;\r\n")
+            _T("\tb=%s"), tagA.c_str(), tagD.c_str(), tagS.c_str(), tagC.c_str(), tagQ.c_str(), String(fieldList).c_str(), bodyHash.c_str(), splitSignatureString.c_str());
+      }
+
+      return headerValue;
+   }
+
+   bool
+   DKIM::HasSignatureForDomain_(MimeHeader &mimeHeader, const AnsiString &domain)
+   {
+      std::vector<std::pair<AnsiString, AnsiString>> signatures = GetSignatureFields(mimeHeader);
+      for (const auto &sig : signatures)
+      {
+         AnsiString headerValue = sig.second;
+         MimeField::UnfoldField(headerValue);
+
+         DKIMParameters params;
+         params.Load(headerValue);
+
+         AnsiString sigDomain = params.GetValue("d");
+         if (sigDomain.CompareNoCase(domain) == 0)
+            return true;
+      }
+
+      return false;
+   }
+
+   std::vector<std::pair<AnsiString, AnsiString> >
+   DKIM::GetSignatureFields(MimeHeader &mimeHeader)
+   {
+      std::vector<std::pair<AnsiString, AnsiString>> result;
+      std::vector<MimeField> &fields = mimeHeader.Fields();
+
+      for(MimeField f : fields)
+      {
+         AnsiString name = f.GetName();
+         if (name.CompareNoCase("DKIM-Signature") == 0)
+         {
+            AnsiString headerValue = f.GetValue();
+            result.push_back(std::make_pair(name, headerValue));
+
+            if (result.size() >= 5)
+               break;
+         }
+      };
+
+      return result;
+   }
+
+}
