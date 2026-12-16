@@ -1592,6 +1592,14 @@ interface IInterfaceApplication : IDispatch{
    [propget, id(19), helpstring("Gets a diagnostics object.")] HRESULT Diagnostics([out, retval] IInterfaceDiagnostics **pVal);
 
    [propget, id(20), helpstring("Gets the current hMailServer architecture (x86/x64)")] HRESULT VersionArchitecture([out, retval] BSTR *pVal);
+
+   [propget, id(21), helpstring("Whether this server is part of a cluster.")] HRESULT ClusterEnabled([out, retval] VARIANT_BOOL *pVal);
+   [propget, id(22), helpstring("The name of this server in the cluster.")] HRESULT ClusterNodeName([out, retval] BSTR *pVal);
+   [propget, id(23), helpstring("The address the other servers of the cluster connect to.")] HRESULT ClusterAddress([out, retval] BSTR *pVal);
+   [propget, id(24), helpstring("The port the other servers of the cluster connect to.")] HRESULT ClusterPort([out, retval] long *pVal);
+   [id(25), helpstring("Saves the cluster settings of this server. They are used after Reinitialize.")] HRESULT SetCluster([in] VARIANT_BOOL Enabled, [in] BSTR NodeName, [in] BSTR Address, [in] long Port);
+   [propget, id(26), helpstring("The servers of the cluster.")] HRESULT ClusterNodes([out, retval] IInterfaceDiagnosticResults **pVal);
+   [id(27), helpstring("Lets another server of the cluster take over from this one.")] HRESULT ClusterSwitchOver();
 };
 
 [
@@ -2088,6 +2096,7 @@ interface IInterfaceBackupManager : IDispatch
 {
    [id(1), helpstring("Starts a backup.")] HRESULT StartBackup();
    [id(2), helpstring("Loads a backup from a file.")] HRESULT LoadBackup([in] BSTR sXMLFile, [out, retval] IInterfaceBackup ** pVal);
+   [id(3), helpstring("Decrypts a copy from the backup server. Returns the name of the file, which can be given to LoadBackup.")] HRESULT DecryptBackup([in] BSTR sFile, [in] BSTR sPassword, [out, retval] BSTR *pVal);
 
 };
 [
@@ -2112,6 +2121,39 @@ interface IInterfaceBackupSettings : IDispatch{
 	[propput, id(5), helpstring("Compress destination files")] HRESULT CompressDestinationFiles([in] VARIANT_BOOL newVal);
 
 	[propget, id(7), helpstring("Backup log file")] HRESULT LogFile([out, retval] BSTR *pVal);
+
+   [propget, id(8), helpstring("Makes a backup every day.")] HRESULT AutomaticEnabled([out, retval] VARIANT_BOOL *pVal);
+   [propput, id(8), helpstring("Makes a backup every day.")] HRESULT AutomaticEnabled([in] VARIANT_BOOL newVal);
+   [propget, id(9), helpstring("The time of the daily backup, in minutes after midnight.")] HRESULT AutomaticTime([out, retval] long *pVal);
+   [propput, id(9), helpstring("The time of the daily backup, in minutes after midnight.")] HRESULT AutomaticTime([in] long newVal);
+   [propget, id(10), helpstring("Where the backups are copied to: 0 = nowhere, 1 = FTP, 2 = SFTP, 3 = S3.")] HRESULT RemoteType([out, retval] long *pVal);
+   [propput, id(10), helpstring("Where the backups are copied to: 0 = nowhere, 1 = FTP, 2 = SFTP, 3 = S3.")] HRESULT RemoteType([in] long newVal);
+   [propget, id(11), helpstring("The host name of the backup server.")] HRESULT RemoteHost([out, retval] BSTR *pVal);
+   [propput, id(11), helpstring("The host name of the backup server.")] HRESULT RemoteHost([in] BSTR newVal);
+   [propget, id(12), helpstring("The port of the backup server, or 0 for the default port.")] HRESULT RemotePort([out, retval] long *pVal);
+   [propput, id(12), helpstring("The port of the backup server, or 0 for the default port.")] HRESULT RemotePort([in] long newVal);
+   [propget, id(13), helpstring("The directory on the backup server.")] HRESULT RemotePath([out, retval] BSTR *pVal);
+   [propput, id(13), helpstring("The directory on the backup server.")] HRESULT RemotePath([in] BSTR newVal);
+   [propget, id(14), helpstring("The encryption of FTP: 0 = none, 1 = explicit TLS, 2 = implicit TLS.")] HRESULT RemoteSecurity([out, retval] long *pVal);
+   [propput, id(14), helpstring("The encryption of FTP: 0 = none, 1 = explicit TLS, 2 = implicit TLS.")] HRESULT RemoteSecurity([in] long newVal);
+   [propget, id(15), helpstring("The user name, or the access key of S3.")] HRESULT RemoteUsername([out, retval] BSTR *pVal);
+   [propput, id(15), helpstring("The user name, or the access key of S3.")] HRESULT RemoteUsername([in] BSTR newVal);
+   [propget, id(16), helpstring("The file with the private key for SFTP.")] HRESULT RemoteKeyFile([out, retval] BSTR *pVal);
+   [propput, id(16), helpstring("The file with the private key for SFTP.")] HRESULT RemoteKeyFile([in] BSTR newVal);
+   [propget, id(17), helpstring("The approved key of the SFTP server, as SHA-256 in base64.")] HRESULT RemoteHostKey([out, retval] BSTR *pVal);
+   [propput, id(17), helpstring("The approved key of the SFTP server, as SHA-256 in base64.")] HRESULT RemoteHostKey([in] BSTR newVal);
+   [propget, id(18), helpstring("The S3 bucket.")] HRESULT RemoteBucket([out, retval] BSTR *pVal);
+   [propput, id(18), helpstring("The S3 bucket.")] HRESULT RemoteBucket([in] BSTR newVal);
+   [propget, id(19), helpstring("The S3 region.")] HRESULT RemoteRegion([out, retval] BSTR *pVal);
+   [propput, id(19), helpstring("The S3 region.")] HRESULT RemoteRegion([in] BSTR newVal);
+   [propget, id(20), helpstring("The number of copies to keep on the backup server, or 0 for all.")] HRESULT RemoteKeepCount([out, retval] long *pVal);
+   [propput, id(20), helpstring("The number of copies to keep on the backup server, or 0 for all.")] HRESULT RemoteKeepCount([in] long newVal);
+   [propget, id(21), helpstring("The result of the last copy to the backup server.")] HRESULT RemoteStatus([out, retval] BSTR *pVal);
+   [id(22), helpstring("Sets the password, or the secret key of S3.")] HRESULT SetRemotePassword([in] BSTR newVal);
+   [id(23), helpstring("Sets the password the copies are encrypted with. It can not be read again.")] HRESULT SetEncryptionPassword([in] BSTR newVal);
+   [propget, id(24), helpstring("Whether there is an encryption password.")] HRESULT HasEncryptionPassword([out, retval] VARIANT_BOOL *pVal);
+   [id(25), helpstring("Sends and deletes a small file. Returns what went wrong, or an empty string.")] HRESULT TestRemote([out, retval] BSTR *pVal);
+   [id(26), helpstring("Reads the key of the SFTP server, so that it can be approved.")] HRESULT GetRemoteHostKey([out, retval] BSTR *pVal);
 
 };
 [
@@ -2969,6 +3011,17 @@ interface IInterfaceDiagnostics : IDispatch
    [propget, id(3), helpstring("Gets or sets the test domain name to perform tests on.")] HRESULT TestDomainName([out, retval] BSTR *pVal);
    [propput, id(3), helpstring("Gets or sets the test domain name to perform tests on.")] HRESULT TestDomainName([in] BSTR newVal);
 
+   [propget, id(4), helpstring("The number of hours between the checks of the address and the domains, or 0 for never.")] HRESULT ServerCheckHours([out, retval] long *pVal);
+   [propput, id(4), helpstring("The number of hours between the checks of the address and the domains, or 0 for never.")] HRESULT ServerCheckHours([in] long newVal);
+   [propget, id(5), helpstring("The public IP address. Determined automatically if empty.")] HRESULT ServerCheckIPAddress([out, retval] BSTR *pVal);
+   [propput, id(5), helpstring("The public IP address. Determined automatically if empty.")] HRESULT ServerCheckIPAddress([in] BSTR newVal);
+   [propget, id(6), helpstring("The web address which answers with the public IP address.")] HRESULT ServerCheckIPService([out, retval] BSTR *pVal);
+   [propput, id(6), helpstring("The web address which answers with the public IP address.")] HRESULT ServerCheckIPService([in] BSTR newVal);
+   [propget, id(7), helpstring("The blacklists to ask, separated by commas.")] HRESULT ServerCheckBlacklists([out, retval] BSTR *pVal);
+   [propput, id(7), helpstring("The blacklists to ask, separated by commas.")] HRESULT ServerCheckBlacklists([in] BSTR newVal);
+   [id(8), helpstring("Checks the public address, the blacklists and the DNS records of the domains.")] HRESULT RunServerCheck([out, retval] IInterfaceDiagnosticResults **pVal);
+   [propget, id(9), helpstring("The results of the last check.")] HRESULT ServerCheckResults([out, retval] IInterfaceDiagnosticResults **pVal);
+   [propget, id(10), helpstring("When the last check was made.")] HRESULT ServerCheckTime([out, retval] BSTR *pVal);
 };
 
 [
@@ -2999,6 +3052,7 @@ interface IInterfaceDiagnosticResult : IDispatch
    [propget, id(2), helpstring("Gets the test description.")] HRESULT Description([out, retval] BSTR *pVal);
    [propget, id(3), helpstring("Gets the test execution details.")] HRESULT ExecutionDetails([out, retval] BSTR *pVal);
    [propget, id(4), helpstring("Gets the test result.")] HRESULT Result([out, retval] VARIANT_BOOL *pVal);
+   [propget, id(5), helpstring("0 = good, 1 = warning, 2 = error, 3 = the check could not be made.")] HRESULT Status([out, retval] long *pVal);
 };
 
 [

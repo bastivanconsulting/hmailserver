@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <atomic>
+
 #include "../Util/Event.h"
 
 #include <boost/asio.hpp>
@@ -28,9 +30,15 @@ namespace HM
 
       void Stop();
 
+      // True if threads were still running when a queue was removed. They may use objects which
+      // no longer exist.
+      static bool GetHasAbandonedThreads() {return has_abandoned_threads_; }
+
       const String &GetName() const;
 
    private:
+
+      static std::atomic<bool> has_abandoned_threads_;
 
       void WorkQueue::RemoveRunningTask_(std::shared_ptr<Task> task);
 

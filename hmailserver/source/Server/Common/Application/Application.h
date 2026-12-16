@@ -47,7 +47,13 @@ namespace HM
       
       String GetLastErrorMessage() {return last_connect_error_message_; }; 
 
+      // In a cluster, the servers are started when this one becomes the active one.
       bool StartServers();
+
+      // Used by the cluster.
+      bool StartServersNow();
+      void StopServersNow();
+
       void StopServers();
       void SubmitPendingEmail();
 
@@ -58,7 +64,7 @@ namespace HM
 
       std::shared_ptr<WorkQueue> GetMaintenanceWorkQueue();
       std::shared_ptr<WorkQueue> GetAsyncWorkQueue();
-      std::shared_ptr<IOService> GetIOService() {return io_service_; }
+      std::shared_ptr<IOService> GetIOService() {return std::atomic_load(&io_service_); }
       // The random work queue can run any task.
 
       std::shared_ptr<NotificationServer> GetNotificationServer();
@@ -75,6 +81,8 @@ namespace HM
       boost::signals2::signal<void()> OnServerStopped;
 
    private:
+
+      void StopServers_(bool release_lease);
 
       void RegisterSessionTypes_();
       void CreateScheduledTasks_();

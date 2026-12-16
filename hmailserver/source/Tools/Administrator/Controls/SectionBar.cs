@@ -29,13 +29,13 @@ namespace hMailServer.Administrator.Controls
 
       public static readonly Section Security = new Section("Security", '\uEA18', () => new INode[]
       {
-         new NodeSecurityCheck(), new NodeAntiSpam(), new NodeAntiVirus(), new NodeSslTls(), new NodeSSLCertificates(), new NodeAutoBan(),
+         new NodeSecurityCheck(), new NodeServerCheck(), new NodeAntiSpam(), new NodeAntiVirus(), new NodeSslTls(), new NodeSSLCertificates(), new NodeAutoBan(),
          new NodeIPRanges(), new NodePasswordHashing()
       });
 
       public static readonly Section Server = new Section("Server", '\uE713', () => new INode[]
       {
-         new NodeStatus(), new NodeLogging(), new NodeBackup(), new NodeDiagnostics(), new NodeMXQuery(),
+         new NodeStatus(), new NodeLogging(), new NodeBackup(), new NodeCluster(), new NodeDiagnostics(), new NodeMXQuery(),
          new NodeServerSendout(), new NodePerformance(), new NodeScripts(), new NodeAdvanced()
       });
 

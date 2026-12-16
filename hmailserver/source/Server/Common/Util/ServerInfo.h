@@ -30,6 +30,15 @@ namespace HM
       void SetFallbacks(const std::vector<std::shared_ptr<ServerInfo> > &fallbacks) { fallbacks_ = fallbacks; }
       const std::vector<std::shared_ptr<ServerInfo> > &GetFallbacks() const { return fallbacks_; }
 
+      // A relay set up by the administrator, rather than the server of the recipient. What such a
+      // server answers before it has seen the message says something about the settings.
+      void SetIsRelay(bool value) { is_relay_ = value; }
+      bool GetIsRelay() const { return is_relay_; }
+
+      // Set if another relay can be tried.
+      void SetHasAlternative(bool value) { has_alternative_ = value; }
+      bool GetHasAlternative() const { return has_alternative_; }
+
       bool operator== (const ServerInfo &other) const;
 
    private:
@@ -43,6 +52,9 @@ namespace HM
       ConnectionSecurity connection_security_;
 
       std::vector<std::shared_ptr<ServerInfo> > fallbacks_;
+
+      bool is_relay_ = false;
+      bool has_alternative_ = false;
 
 
    };

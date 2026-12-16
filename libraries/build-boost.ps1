@@ -92,7 +92,7 @@ if ($Jobs -lt 1)
 #
 # msvc-14.2 (v142) is available two ways: from VS2026 and VS2022, where it is the optional
 # "MSVC v142 build tools" component selected with -vcvars_ver=14.29, and from VS2019, where it
-# is the default compiler. Accept all three, newest first: VS2026 is what the README asks a
+# is the default compiler. Accept all three, newest first: VS2026 is what BUILDING.md asks a
 # developer to install and the only Visual Studio on the GitHub Actions windows-2025-vs2026
 # image. A custom/unknown toolset falls back to -latest ($null ranges).
 $vsVersionRanges = switch -Regex ($Toolset)

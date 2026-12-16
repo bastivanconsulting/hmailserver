@@ -48,6 +48,7 @@
 #include "MirrorMessage.h"
 
 #include "../Common/Util/AWStats.h"
+#include "../Common/Cluster/ClusterManager.h"
 
 #ifdef _DEBUG
 #define DEBUG_NEW new(_NORMAL_BLOCK, __FILE__, __LINE__)
@@ -87,8 +88,17 @@ namespace HM
       // does not exist, there is nothing to deliver. So if the file does not exist,
       // delete pMessage from the database and report in the application log.
       const String messageFileName = PersistentMessage::GetFileName(pMessage);
-      if (!FileUtilities::Exists(messageFileName))
+      if (!ClusterManager::Instance()->EnsureFile(messageFileName))
       {
+         // The file can be on a server of the cluster which is turned off, so the message is kept.
+         if (ClusterManager::Instance()->GetIsRunning())
+         {
+            LOG_APPLICATION("Message " + StringParser::IntToString(pMessage->GetID()) + " is delivered later, since its file is on another server of the cluster.");
+            PersistentMessage::SetNextTryTime(pMessage->GetID(), false, 5);
+            PersistentMessage::UnlockObject(pMessage);
+            return;
+         }
+
          ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5006, "SMTPDeliverer::DeliverMessage()", "Message " + StringParser::IntToString(pMessage->GetID()) + " could not be delivered since the data file does not exist.");
          PersistentMessage::DeleteObject(pMessage);
          return;

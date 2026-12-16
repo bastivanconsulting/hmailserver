@@ -21,6 +21,10 @@ namespace HM
    {
    public:
 
+      // Windows only lets the service answer on this address if it has been reserved for it,
+      // which the installation does.
+      static const char *const DefaultChallengeUrl;
+
       struct Options
       {
          // Address of the directory of the authority.
@@ -56,6 +60,7 @@ namespace HM
       AcmeClient &operator=(const AcmeClient &) = delete;
 
       Response Send_(const std::string &method, const std::string &url, const std::string &body);
+      static Response SendAndWait_(void *session, const std::string &method, const std::string &url, const std::string &body);
       Response Post_(const std::string &url, const std::string &payload);
       boost::property_tree::ptree WaitForStatus_(const std::string &url, const std::string &expected);
 

@@ -5,6 +5,7 @@
 #include "./BackupTask.h"
 #include "BackupExecuter.h"
 #include "BackupManager.h"
+#include "RemoteBackup.h"
 
 #ifdef _DEBUG
 #define DEBUG_NEW new(_NORMAL_BLOCK, __FILE__, __LINE__)
@@ -48,7 +49,12 @@ namespace HM
          {
             BackupExecuter oBE;
             if (do_backup_)
+            {
                succeeded = oBE.StartBackup(errorMessage);
+
+               if (succeeded && RemoteBackup::GetIsEnabled())
+                  succeeded = RemoteBackup::Send(oBE.GetBackupFile(), errorMessage);
+            }
             else
                succeeded = oBE.StartRestore(backup_, errorMessage);
          }

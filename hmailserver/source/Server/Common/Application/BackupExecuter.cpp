@@ -20,7 +20,12 @@
 #include "../Util/Compression.h"
 #include "../Util/ServiceManager.h"
 
+#include "../Certificates/PrivateFile.h"
+
+#include <boost/filesystem.hpp>
+
 #include "BackupManager.h"
+#include "RemoteBackup.h"
 #include "ACLManager.h"
 #include "Reinitializator.h"
 
@@ -51,6 +56,10 @@ namespace HM
          destination_ = destination_.Left(destination_.GetLength() - 1);
 
       backup_mode_ = Configuration::Instance()->GetBackupOptions();
+
+      // Everything has to be in one file to be sent.
+      if (RemoteBackup::GetIsEnabled())
+         backup_mode_ |= Backup::BOCompression;
    }
 
    bool 
@@ -164,7 +173,14 @@ namespace HM
 
       // Compress the XML file
       Compression oComp;
-      oComp.AddFile(sZipFile, sXMLFile);
+      if (!oComp.AddFile(sZipFile, sXMLFile))
+      {
+         errorMessage = "Could not create the backup file.";
+         return false;
+      }
+
+      // The backup contains messages, passwords and private keys.
+      ProtectBackup_(sZipFile);
 
       // Delete the XML file
       FileUtilities::DeleteFile(sXMLFile);
@@ -175,8 +191,11 @@ namespace HM
       {
          Logger::Instance()->LogBackup("Compressing message files...");
          
-         if (backup_mode_ & Backup::BOMessages)
-            oComp.AddDirectory(sZipFile, sDataBackupDir + "\\");
+         if (!oComp.AddDirectory(sZipFile, sDataBackupDir + "\\"))
+         {
+            errorMessage = "Could not add the message files to the backup file.";
+            return false;
+         }
 
          // Since the files are now compressed, we can deleted
          // the data backup directory
@@ -187,6 +206,8 @@ namespace HM
          }
        }
 
+      backup_file_ = sZipFile;
+
       return true;
    }
 
@@ -196,6 +217,12 @@ namespace HM
       String sDataDir = IniFileSettings::Instance()->GetDataDirectory();
 
       String errorMessage;
+
+      // Done before anything is copied, so that the files are never readable by others.
+      if (!FileUtilities::Exists(sDataBackupDir))
+         FileUtilities::CreateDirectory(sDataBackupDir);
+
+      ProtectBackup_(sDataBackupDir);
 
       bool bResult = FileUtilities::CopyDirectory(sDataDir, sDataBackupDir, errorMessage);
       if (!bResult)
@@ -214,7 +241,83 @@ namespace HM
       return bResult;
    }
 
-   bool 
+   void
+   BackupExecuter::ProtectBackup_(const String &path)
+   {
+      try
+      {
+         PrivateFile::Protect(path);
+      }
+      catch (const std::exception &error)
+      {
+         Logger::Instance()->LogBackup("Warning: The backup can be read by everyone who has access to the backup directory. " + String(error.what()));
+      }
+   }
+
+   void
+   BackupExecuter::ReplaceDataDirectory_(const String &source, const String &data_directory)
+   //---------------------------------------------------------------------------()
+   // DESCRIPTION:
+   // Replaces the messages with those of the backup. The private keys are treated
+   // differently: the current ones are kept, since a certificate may have been
+   // renewed after the backup was made, and only those which are missing are added.
+   //---------------------------------------------------------------------------()
+   {
+      auto is_private = [](const boost::filesystem::path &directory)
+      {
+         String name = directory.filename().c_str();
+         return name.CompareNoCase(_T("Certificates")) == 0 || name.CompareNoCase(_T("DKIM")) == 0;
+      };
+
+      // Nothing is deleted unless there is something to replace it with.
+      if (!boost::filesystem::is_directory(source.c_str()))
+         throw std::logic_error(Formatter::FormatAsAnsi("Source {0} is not a valid directory.", source));
+
+      FileUtilities::DeleteFilesInDirectory(data_directory);
+
+      for (boost::filesystem::directory_iterator item(data_directory.c_str()); item != boost::filesystem::directory_iterator(); ++item)
+      {
+         if (!boost::filesystem::is_directory(item->path()) || is_private(item->path()))
+            continue;
+
+         boost::system::error_code error_code;
+         boost::filesystem::remove_all(item->path(), error_code);
+
+         if (error_code)
+            ErrorManager::Instance()->ReportError(ErrorManager::High, 5700, "BackupExecuter::ReplaceDataDirectory_", "Could not delete the directory " + String(item->path().c_str()) + ".", error_code);
+      }
+
+      for (boost::filesystem::directory_iterator item(source.c_str()); item != boost::filesystem::directory_iterator(); ++item)
+      {
+         if (!boost::filesystem::is_directory(item->path()))
+            continue;
+
+         const String target = FileUtilities::Combine(data_directory, item->path().filename().c_str());
+
+         if (!is_private(item->path()))
+         {
+            String error_message;
+            if (!FileUtilities::CopyDirectory(item->path().c_str(), target, error_message))
+               Logger::Instance()->LogBackup("Failed to restore a directory. Details: " + error_message);
+
+            continue;
+         }
+
+         PrivateFile::EnsureDirectory(target);
+
+         for (boost::filesystem::recursive_directory_iterator file(item->path()); file != boost::filesystem::recursive_directory_iterator(); ++file)
+         {
+            boost::filesystem::path destination = boost::filesystem::path(target.c_str()) / boost::filesystem::relative(file->path(), item->path());
+
+            if (boost::filesystem::is_directory(file->path()))
+               PrivateFile::EnsureDirectory(destination.c_str());
+            else if (!boost::filesystem::exists(destination))
+               boost::filesystem::copy_file(file->path(), destination);
+         }
+      }
+   }
+
+   bool
    BackupExecuter::BackupDomains_(XNode *pBackupNode)
    {
       std::shared_ptr<Domains> pDomains = std::shared_ptr<Domains>(new Domains);
@@ -365,15 +468,7 @@ namespace HM
          sDirContainingDataFiles = sPath + "\\" + sFolderName;
       }
 
-      // Delete all directories from the data directory
-      // so that we're sure that we're doing a clean restore
-      String sDataDirectory = IniFileSettings::Instance()->GetDataDirectory();
-      
-      FileUtilities::DeleteFilesInDirectory(sDataDirectory);
-      FileUtilities::DeleteDirectoriesInDirectory(sDataDirectory);
-
-      String errorMessage;
-      FileUtilities::CopyDirectory(sDirContainingDataFiles, sDataDirectory, errorMessage);
+      ReplaceDataDirectory_(sDirContainingDataFiles, IniFileSettings::Instance()->GetDataDirectory());
 
       if (sDataFileFormat.CompareNoCase(_T("7z")) == 0)
       {

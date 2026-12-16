@@ -48,7 +48,8 @@ namespace HM
       static bool ReadObject(std::shared_ptr<Message> pMessage, const SQLCommand &command);
 
       static bool SetNextTryTime(__int64 iMessageID, bool bUpdateNoOfTries, long lNoOfMinutes);
-      static void EnsureFileExistance(std::shared_ptr<const Account> account, std::shared_ptr<Message> pMessage);
+      // Returns false if the file is temporarily unavailable.
+      static bool EnsureFileExistance(std::shared_ptr<const Account> account, std::shared_ptr<Message> pMessage);
       
       static bool MoveFileToPublicFolder(const String &sourceLocation, std::shared_ptr<Message> pMessage);
       static bool MoveFileToUserFolder(const String &sourceLocation, std::shared_ptr<Message>, std::shared_ptr<const Account> destinationAccount);

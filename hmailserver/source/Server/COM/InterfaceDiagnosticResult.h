@@ -51,6 +51,7 @@ public:
    STDMETHOD(get_Description)(/*[out, retval]*/ BSTR *pVal);
    STDMETHOD(get_ExecutionDetails)(/*[out, retval]*/ BSTR *pVal);
    STDMETHOD(get_Result)(/*[out, retval]*/ VARIANT_BOOL *pVal);
+   STDMETHOD(get_Status)(long *pVal);
 
    void AttachResult(HM::DiagnosticResult result) {result_ = result; }
 

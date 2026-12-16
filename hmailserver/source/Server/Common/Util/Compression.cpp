@@ -6,6 +6,7 @@
 #include "Compression.h"
 #include "ProcessLauncher.h"
 
+#include <boost/filesystem.hpp>
 #include <boost/thread/thread.hpp>
 
 #ifdef _DEBUG
@@ -75,6 +76,50 @@ namespace HM
          return false;
 
       return true;
+   }
+
+   bool
+   Compression::Encrypt(const String &zipFile, const String &fileToAdd, const String &password)
+   {
+      const __int64 max_size = 4000LL * 1024 * 1024;
+
+      boost::system::error_code error;
+      uintmax_t size = boost::filesystem::file_size(fileToAdd.c_str(), error);
+      if (error)
+         return false;
+
+      bool divide = size > (uintmax_t) max_size;
+
+      // -mx0 = the backup is already compressed -mhe = encrypt the names -p = read the password -v = size of the parts
+      String commandLine = Formatter::Format("\"{0}\" a \"{1}\" \"{2}\" -t7z {3} -mx0 -mhe=on -p{4}",
+         GetExecutableFullPath_(), zipFile, fileToAdd, GetMultithreadingParameter_(), divide ? " -v4000m" : "");
+
+      if (!LaunchWithPassword_(commandLine, password))
+         return false;
+
+      // Proves that the archive is complete, and can be opened with the password.
+      commandLine = Formatter::Format("\"{0}\" t \"{1}\" {2}", GetExecutableFullPath_(), zipFile + (divide ? ".001" : ""), GetMultithreadingParameter_());
+
+      return LaunchWithPassword_(commandLine, password);
+   }
+
+   bool
+   Compression::Decrypt(const String &zipFile, const String &targetDirectory, const String &password)
+   {
+      String commandLine = Formatter::Format("\"{0}\" x \"{1}\" -o\"{2}\" {3} -y",
+         GetExecutableFullPath_(), zipFile, targetDirectory, GetMultithreadingParameter_());
+
+      return LaunchWithPassword_(commandLine, password);
+   }
+
+   bool
+   Compression::LaunchWithPassword_(const String &commandLine, const String &password)
+   {
+      unsigned int exitCode = 0;
+      ProcessLauncher processLauncher(commandLine);
+      processLauncher.SetInput(AnsiString(password) + "\n");
+
+      return processLauncher.Launch(exitCode) && exitCode == 0;
    }
 
    String

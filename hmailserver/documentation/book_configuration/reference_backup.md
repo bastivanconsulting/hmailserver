@@ -51,3 +51,29 @@ The built-in backup functionality is designed for small installations. If you ha
 ### Messages
 
 <div class="indented">If you've chosen to backup domains, you can choose to backup messages as well. If you choose this option, hMailServer will backup IMAP folders and the messages stored in these IMAP folders. Messages in the hMailServer delivery queue are not backuped.</div>
+
+## Automatic
+
+### Make a backup every day at
+
+<div class="indented">The options on the <em>Backup</em> tab decide what is included. If the server is not running at this time, the backup is made when it has started, on the same day. Backups in the destination directory are never removed by hMail V2.</div>
+
+### Send an encrypted copy to
+
+<div class="indented">Every backup, also one which is started by hand, is encrypted with AES-256 and sent to an FTP, SFTP or S3 server. It is removed again from the temporary directory, so there has to be space for the backup twice. A backup which can not be sent counts as failed, but remains in the destination directory. Backups of more than 4 GB are divided into parts.</div>
+
+- **FTP**: choose STARTTLS or SSL/TLS. The certificate of the server has to be trusted by Windows. With *None*, the password is sent without encryption.
+- **SFTP**: the key of the server has to be approved with *Test the connection*. Log on with a password, or with a private key file which the service can read. The password then belongs to the key.
+- **S3**: leave the server empty for Amazon, or enter that of another provider, for example `s3.fr-par.scw.cloud`. The region has to be right.
+
+### Encryption password
+
+<div class="indented">At least 12 characters. <strong>Keep it outside of this server.</strong> It can not be read again, it is not included in the backups, and the copies are useless without it. The passwords are stored in the database in a form which an administrator of the database can decrypt.</div>
+
+### Copies to keep
+
+<div class="indented">Older copies of this server are removed after a successful backup. Other files are not touched.</div>
+
+### Restore a copy
+
+<div class="indented">Download the copy, with all its parts, and choose it on the <em>Restore</em> tab (the part ending with .001 if there are several). It can also be opened with 7-Zip.</div>

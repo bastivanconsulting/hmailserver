@@ -58,6 +58,18 @@ public:
    STDMETHOD(get_TestDomainName)(/*[out, retval]*/ BSTR *pVal);
    STDMETHOD(put_TestDomainName)(/*[in]*/ BSTR newVal);
 
+   STDMETHOD(get_ServerCheckHours)(long *pVal);
+   STDMETHOD(put_ServerCheckHours)(long newVal);
+   STDMETHOD(get_ServerCheckIPAddress)(BSTR *pVal);
+   STDMETHOD(put_ServerCheckIPAddress)(BSTR newVal);
+   STDMETHOD(get_ServerCheckIPService)(BSTR *pVal);
+   STDMETHOD(put_ServerCheckIPService)(BSTR newVal);
+   STDMETHOD(get_ServerCheckBlacklists)(BSTR *pVal);
+   STDMETHOD(put_ServerCheckBlacklists)(BSTR newVal);
+   STDMETHOD(RunServerCheck)(IInterfaceDiagnosticResults **pVal);
+   STDMETHOD(get_ServerCheckResults)(IInterfaceDiagnosticResults **pVal);
+   STDMETHOD(get_ServerCheckTime)(BSTR *pVal);
+
    HM::Diagnostic diagnostics_;
 };
 

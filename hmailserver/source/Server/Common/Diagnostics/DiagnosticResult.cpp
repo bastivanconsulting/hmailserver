@@ -12,12 +12,13 @@
 namespace HM
 {
    DiagnosticResult::DiagnosticResult(String name, String description, bool success, String details) :
-      name_(name), description_(description), success_(success), details_(details)
+      name_(name), description_(description), success_(success), status_(success ? Good : Error), details_(details)
    {
       
    }
 
-   DiagnosticResult::DiagnosticResult()
+   DiagnosticResult::DiagnosticResult() :
+      success_(false), status_(Unknown)
    {
 
    }

@@ -1,0 +1,19 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="background-grad" x1="100" y1="120" x2="957" y2="938" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#030544" />
+      <stop offset="0.43" stop-color="#05187e" />
+      <stop offset="1" stop-color="#0549f5" />
+    </linearGradient>
+    <clipPath id="envelope-clip">
+      <rect x="164" y="286" width="696" height="470" rx="76" />
+    </clipPath>
+  </defs>
+  <g id="background">
+    <rect width="1024" height="1024" rx="224" fill="url(#background-grad)" />
+  </g>
+  <g id="envelope">
+    <rect x="164" y="286" width="696" height="470" rx="76" fill="#ffffff" />
+    <path d="M156 369 477 595 Q512 619 547 595 L868 369" fill="none" stroke="#00e0e8" stroke-width="29" stroke-linejoin="round" clip-path="url(#envelope-clip)" />
+  </g>
+</svg>

@@ -149,7 +149,7 @@ $script:HMailServerVcToolsetVersion = '14.29'
 # unresolved externals at link time. So the caller states which Visual Studio versions are
 # acceptable, in preference order, and the first one installed wins.
 #
-# The default order prefers VS2026 - what the README asks a developer to install, and the only
+# The default order prefers VS2026 - what BUILDING.md asks a developer to install, and the only
 # Visual Studio on the GitHub Actions windows-2025-vs2026 image - and falls back to VS2022 and
 # then VS2019. On VS2026 and VS2022, callers that need the v142 compiler ask
 # Import-VsEnvironment for it; see the comment there for which libraries actually care.
@@ -294,7 +294,11 @@ function Get-SourceArchive
         [string]$SrcDir,
 
         [Parameter(Mandatory = $true)]
-        [string]$LibsPath
+        [string]$LibsPath,
+
+        # When given, the archive is discarded unless it has this hash.
+        [Parameter(Mandatory = $false)]
+        [string]$Sha256
     )
 
     if (Test-Path $SrcDir)
@@ -308,6 +312,17 @@ function Get-SourceArchive
 
     Write-Log "Downloading $Url"
     Invoke-WebRequest -Uri $Url -OutFile $tarPath
+
+    if ($Sha256)
+    {
+        $actualHash = (Get-FileHash -Path $tarPath -Algorithm SHA256).Hash
+        if ($actualHash -ne $Sha256)
+        {
+            Remove-Item $tarPath -Force
+            Throw "The SHA-256 of $Url did not match the pinned value. Expected $Sha256, got $actualHash. The download was discarded."
+        }
+        Write-Log "SHA-256 verified: $actualHash"
+    }
 
     Write-Log "Extracting to $LibsPath"
     # Use the Windows-bundled bsdtar (System32\tar.exe) explicitly rather than a

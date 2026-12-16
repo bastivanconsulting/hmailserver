@@ -3014,8 +3014,8 @@ STDMETHODIMP InterfaceSettings::put_PasswordHashIterations(long newVal)
          return COMError::GenerateError("The password hash iteration count cannot be negative. Use 0 to select the recommended default.");
 
       // The valid range differs by an order of magnitude between the two algorithms,
-      // so it is read against whichever algorithm is configured right now. Both the
-      // Administrator and WebAdmin always write the algorithm before the iteration
+      // so it is read against whichever algorithm is configured right now. The
+      // Administrator always writes the algorithm before the iteration
       // count, so this sees the algorithm the administrator actually chose. 0 always
       // means "use the recommended default" and is exempt from the range.
       if (newVal != 0)

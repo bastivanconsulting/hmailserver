@@ -27,6 +27,7 @@
 #include "../Cache/CacheContainer.h"
 #include "../Cache/AccountSizeCache.h"
 #include "../Util/FolderManipulationLock.h"
+#include "../Cluster/ClusterManager.h"
 
 #ifdef _DEBUG
 #define DEBUG_NEW new(_NORMAL_BLOCK, __FILE__, __LINE__)
@@ -757,12 +758,17 @@ namespace HM
       return true;
    }
 
-   void
+   bool
    PersistentMessage::EnsureFileExistance(std::shared_ptr<const Account> account, std::shared_ptr<Message> pMessage)
    {
       String sFileName = GetFileName(account, pMessage);
-      if (FileUtilities::Exists(sFileName))
-         return;
+      if (ClusterManager::Instance()->EnsureFile(sFileName))
+         return true;
+
+      // The file can still be on a server of the cluster which is turned off. A replacement
+      // would hide it, and the user could delete the message.
+      if (ClusterManager::Instance()->GetIsRunning())
+         return false;
 
       // File doesn't exist. We need to create it, so that we can deliver
       // something useful to the client. We start of by creating the directory
@@ -804,6 +810,8 @@ namespace HM
 
       // Log the error.
       ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5026, "PersistentMessage::EnsureFileExistance", "Message retrieval failed because message file " + sFileName + " did not exist.");
+
+      return true;
    }
 
    bool

@@ -973,6 +973,15 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Nodes\NodeSecurityCheck.cs" />
+    <Compile Include="Main panes\ucServerCheck.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Nodes\NodeServerCheck.cs" />
+    <Compile Include="Main panes\ucCluster.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Nodes\NodeCluster.cs" />
+    <Compile Include="Controls\AutomaticBackupTab.cs" />
     <Compile Include="Utilities\Instances.cs" />
     <Compile Include="Utilities\ListViewColumnSorter.cs" />
     <Compile Include="Utilities\Localization\InternalNames.cs" />

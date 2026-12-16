@@ -98,8 +98,7 @@ namespace hMailServer.Administrator
          this.labelAutomate.Name = "labelAutomate";
          this.labelAutomate.Size = new System.Drawing.Size(440, 28);
          this.labelAutomate.TabIndex = 30;
-         this.labelAutomate.Text = "If you want to automate the backup process, please use the script StartBackup.vbs" +
-    " found under \\hMailServer\\Addons\\Utilities.";
+         this.labelAutomate.Text = "Daily backups, and encrypted copies on another server, are set up on the Automatic tab.";
          // 
          // buttonShowLog
          // 
@@ -313,7 +312,7 @@ namespace hMailServer.Administrator
          // 
          // openFileDialog
          // 
-         this.openFileDialog.Filter = "hMailServer Backup File (HMBackup*.7z)|HMBackup*.7z";
+         this.openFileDialog.Filter = "hMail V2 backups|HMBackup*.7z;*.encrypted.7z;*.encrypted.7z.001";
          // 
          // ucBackup
          // 

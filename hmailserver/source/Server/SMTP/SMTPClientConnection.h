@@ -30,6 +30,9 @@ namespace HM
       int SetDelivery(std::shared_ptr<Message> pDelMsg, std::vector<std::shared_ptr<MessageRecipient> > &vecRecipients);
            
       void SetAuthInfo(const String &sUsername, const String &sPassword);
+
+      // See ServerInfo.
+      void SetRelay(bool is_relay, bool has_alternative);
    protected:
 
       virtual void OnConnected();
@@ -57,6 +60,7 @@ namespace HM
       void ProtocolData_();
 
       void HandleHandshakeFailed_();
+      int GetServerErrorCode_(int code) const;
       bool InternalParseData(const AnsiString &Request);
   	   void ReadAndSend_();
 	  
@@ -98,6 +102,9 @@ namespace HM
       void SetState_(ConnectionState eCurState);
   
       ConnectionState current_state_;
+
+      bool is_relay_ = false;
+      bool has_alternative_ = false;
 
       std::shared_ptr<Message> delivery_message_;
 

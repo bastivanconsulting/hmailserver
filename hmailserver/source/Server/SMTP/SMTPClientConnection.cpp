@@ -186,7 +186,17 @@ namespace HM
                                 current_state_ == USERNAMESENT ||
                                 current_state_ == PASSWORDSENT;
 
-            UpdateAllRecipientsWithError_(logon_failed ? 0 : iCode, Request, false);
+            int error_code = logon_failed ? 0 : iCode;
+
+            // The same goes for what a relay answers before it has seen the message.
+            if (current_state_ == HELO || current_state_ == HELOSENT)
+               error_code = GetServerErrorCode_(iCode);
+
+            // A relay can refuse senders which another one accepts. The answer of the last one counts.
+            if (current_state_ == MAILFROMSENT && has_alternative_)
+               error_code = 0;
+
+            UpdateAllRecipientsWithError_(error_code, Request, false);
             SendQUIT_();
             return true;
          }
@@ -338,7 +348,7 @@ namespace HM
          if (ehlo_required)
          {
             // hMailServer is configured to require EHLO, but the remote server does not support it.
-            UpdateAllRecipientsWithError_(500, "Server does not support EHLO command.", false);
+            UpdateAllRecipientsWithError_(GetServerErrorCode_(500), "Server does not support EHLO command.", false);
             SendQUIT_();
          }
          else
@@ -368,12 +378,21 @@ namespace HM
                // Remote server does not support STARTTLS
                if (GetConnectionSecurity() == CSSTARTTLSRequired)
                {
-                  UpdateAllRecipientsWithError_(500, "Server does not support STARTTLS.", false);
+                  UpdateAllRecipientsWithError_(GetServerErrorCode_(500), "Server does not support STARTTLS.", false);
                   SendQUIT_();
                   return;
                }
             }
          }
+      }
+
+      if (use_smtpauth_ && GetConnectionSecurity() == CSSTARTTLSOptional && !IsSSLConnection())
+      {
+         // Encryption was asked for, and the offer may have been removed by someone on the way
+         // who wants to read the password.
+         UpdateAllRecipientsWithError_(0, "Server does not support STARTTLS, so the password was not sent.", false);
+         SendQUIT_();
+         return;
       }
 
       if (use_smtpauth_)
@@ -386,6 +405,20 @@ namespace HM
       {
          ProtocolSendMailFrom_();
       }
+   }
+
+   void
+   SMTPClientConnection::SetRelay(bool is_relay, bool has_alternative)
+   {
+      is_relay_ = is_relay;
+      has_alternative_ = has_alternative;
+   }
+
+   int
+   SMTPClientConnection::GetServerErrorCode_(int code) const
+   {
+      // 0 is a temporary error, which keeps the message in the queue and lets another relay be tried.
+      return is_relay_ ? 0 : code;
    }
 
    void

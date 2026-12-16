@@ -12,7 +12,7 @@ is_book: false
 
 - [configure DCOM permissions for IIS](?page=howto_dcom_permissions)
 - [install hMailServer client tools](?page=howto_install_client)
-- [install WebAdmin](?page=howto_install_phpwebadmin)
+- [install the web interface](?page=reference_webinterface)
 - [remotely manage hMailServer](?page=howto_remote_management)
 - [use ASSP with hMailServer?](?page=howto_use_assp)[](?page=howto_setup_ipranges_for_home_network)
 

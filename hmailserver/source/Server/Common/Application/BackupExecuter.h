@@ -22,6 +22,9 @@ namespace HM
       bool StartBackup(String &errorMessage);
       bool StartRestore(std::shared_ptr<Backup> pBackup, String &errorMessage);
 
+      // The file which was created by StartBackup.
+      String GetBackupFile() const {return backup_file_; }
+
    private:
 
       void LoadSettings_();
@@ -30,11 +33,17 @@ namespace HM
       bool BackupDataDirectory_(const String &sDataBackupDir);
 
       void RestoreDataDirectory_(std::shared_ptr<Backup> pBackup, XNode *pBackupNode);
+
+      // Failing is not fatal, since the destination can be a disk without support for permissions.
+      static void ProtectBackup_(const String &path);
+
+      static void ReplaceDataDirectory_(const String &source, const String &data_directory);
       
       int backup_mode_;
       
       // Backup properties
       String destination_;
       String xmlfile_;
+      String backup_file_;
    };
 }

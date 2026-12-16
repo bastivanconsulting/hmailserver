@@ -4,6 +4,7 @@
 #include "stdafx.h"
 #include "IMAPCopy.h"
 #include "IMAPConnection.h"
+#include "../Common/Cluster/ClusterManager.h"
 #include "../Common/BO/Message.h"
 #include "../Common/BO/Account.h"
 #include "../Common/BO/IMAPFolder.h"
@@ -170,6 +171,7 @@ namespace HM
 
       // A missing source file is handled below, since it's expected when the message was deleted
       // during the COPY. Other failures are logged by the copy.
+      ClusterManager::Instance()->EnsureFile(PersistentMessage::GetFileName(pAccount, pOldMessage));
       std::shared_ptr<Message> pNewMessage = PersistentMessage::CopyToIMAPFolder(pAccount, pOldMessage, pFolder, false);
 
       if (!pNewMessage)

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "installer" artifact configuration of SignPath. Kept here for reference: SignPath uses
+     the copy in its own settings. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="hMailV2-*.exe" product-name="hMail V2" product-version="${version}">
+      <authenticode-sign description="hMail V2" description-url="https://github.com/bastivanconsulting/hmailserver" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

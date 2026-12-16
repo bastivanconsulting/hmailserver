@@ -82,6 +82,8 @@ $mariadb = Get-PinnedVersion -Text $postBuildText -Pattern 'libmariadb-(\d+\.\d+
 # no compiler path; post-build.bat and hMailServer64.iss both name the 7zip-<version> folder.
 $sevenzip = Get-PinnedVersion -Text $postBuildText -Pattern '7zip-(\d+\.\d+)' -Description '7-Zip' -Source $postBuild
 
+$curl = Get-PinnedVersion -Text $vcxprojText -Pattern 'curl-(\d+\.\d+\.\d+)' -Description 'curl' -Source $vcxproj
+
 # Boost is pinned as a folder name with underscores (boost_1_92_0); build-boost.ps1 takes the
 # dotted form.
 $boost = $boostUnderscored -replace '_', '.'
@@ -95,6 +97,8 @@ $values = [ordered]@{
     postgresql_dir     = "postgresql-$postgresql"
     mariadb            = $mariadb
     mariadb_dir        = "libmariadb-$mariadb"
+    curl               = $curl
+    curl_dir           = "curl-$curl"
     sevenzip           = $sevenzip
     sevenzip_dir       = "7zip-$sevenzip"
 }

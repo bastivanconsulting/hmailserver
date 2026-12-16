@@ -45,6 +45,7 @@ END_COM_MAP()
 public:
    STDMETHOD(StartBackup)();
    STDMETHOD(LoadBackup)(/*[in]*/ BSTR sXMLFile, /*[out, retval]*/ IInterfaceBackup **pVal);
+   STDMETHOD(DecryptBackup)(BSTR sFile, BSTR sPassword, BSTR *pVal);
 
 private:
    std::shared_ptr<HM::BackupManager> backup_manager_;

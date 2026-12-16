@@ -34,12 +34,20 @@ The installer removes the inherited permissions on the folder and grants these:
 | `NT SERVICE\hMailServer` | Full control |
 | `SYSTEM` | Full control |
 | `Administrators` | Full control |
-| `Users` | Read and execute |
+| `Users` | Read and execute, for the `Logs` folder only |
 
-Users are given read access so that whoever administers the server can open the logs
-and the event handler scripts without elevating.
+Users are given read access to the logs so that whoever administers the server can open
+them without elevating. The logs contain the addresses of senders and recipients.
+
+The private keys in `Data\Certificates` and `Data\DKIM` are always restricted to the
+service, `SYSTEM` and the administrators, and so are the backups. A backup contains the
+messages, the passwords and the private keys, so keep it as safe as the server itself.
 
 ## Restricting access
+
+Installations made before hMail V2 version 5.8.0 build 2877 let all users read the whole
+folder. Setup does not change the permissions of an existing folder, since they may have
+been set on purpose.
 
 Read access to the folder is also read access to the messages and to
 `hMailServer.ini`. The database password in `hMailServer.ini` is obfuscated rather
@@ -50,12 +58,19 @@ Run this in an elevated command prompt:
 
 ```
 icacls "C:\ProgramData\hMailServer" /remove:g *S-1-5-32-545
+icacls "C:\ProgramData\hMailServer\Logs" /grant *S-1-5-32-545:(OI)(CI)RX
 ```
 
 `S-1-5-32-545` is the Users group. The SID is used instead of the name because the
 name is translated on non-English versions of Windows.
 
-Afterwards the folder can only be opened by a program that runs elevated. The buttons
-in hMailServer Administrator that open the log and the event handler folders stop
-working: Windows Explorer opens the Documents folder instead of the folder it was
-asked for.
+The second line lets the users open the logs. Leave it out if they should not.
+
+Afterwards the other folders can only be opened by a program that runs elevated. The
+button in hMailServer Administrator that opens the event handler folder stops working:
+Windows Explorer opens the Documents folder instead of the folder it was asked for.
+
+## Unattended installation
+
+A new installation with `/SILENT` or `/VERYSILENT` requires `/ADMINPASSWORD=<password>`,
+with at least 5 characters. Without it nothing is installed.

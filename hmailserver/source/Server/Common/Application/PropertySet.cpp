@@ -204,7 +204,20 @@ namespace HM
       if (sPropertyName == PROPERTY_SRS_SECRET)
          return true;
 
-      return false;
+      return IsSecretProperty_(sPropertyName);
+   }
+
+   bool 
+   PropertySet::IsSecretProperty_(const String &sPropertyName)
+   //---------------------------------------------------------------------------()
+   // DESCRIPTION:
+   // Secrets which are stored crypted, and left out of the backups: a backup must
+   // not contain the password which protects it, or give access to the other backups.
+   //---------------------------------------------------------------------------()
+   {
+      return sPropertyName == PROPERTY_BACKUP_REMOTEPASSWORD ||
+             sPropertyName == PROPERTY_BACKUP_ENCRYPTIONPASSWORD ||
+             sPropertyName == PROPERTY_CLUSTER_KEY;
    }
 
    bool
@@ -216,6 +229,12 @@ namespace HM
       while (iterProperty != items_.end())
       {
          std::shared_ptr<Property> oProperty = (*iterProperty).second;
+
+         if (IsSecretProperty_(oProperty->GetName()))
+         {
+            iterProperty++;
+            continue;
+         }
 
          XNode *pNode = pPropertiesNode->AppendChild(String(oProperty->GetName()));
 

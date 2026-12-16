@@ -95,7 +95,11 @@ namespace hMailServer.Administrator.Utilities
 
             if (!isLocal && allowsConnections)
             {
-               if (range.AllowSMTPConnections && range.AllowDeliveryFromRemoteToRemote && !range.RequireSMTPAuthExternalToExternal)
+               // The sender address decides whether a sender is local, and anyone can write one.
+               // So deliveries from local to external addresses need a logon as well.
+               if (range.AllowSMTPConnections &&
+                   ((range.AllowDeliveryFromRemoteToRemote && !range.RequireSMTPAuthExternalToExternal) ||
+                    (range.AllowDeliveryFromLocalToRemote && !range.RequireSMTPAuthLocalToExternal)))
                   openRelays.Add(range.Name);
 
                if (!range.RequireSSLTLSForAuth)
@@ -108,7 +112,7 @@ namespace hMailServer.Administrator.Utilities
          Marshal.ReleaseComObject(ranges);
 
          Add(results, openRelays.Count == 0, SecurityLevel.Critical, "Protection against relaying",
-            "Anyone can send mail to anyone through this server. Require authentication for deliveries from external to external addresses.",
+            "Anyone can send mail to anyone through this server. Require authentication for all deliveries to external addresses.",
             openRelays, Open(Section.Security, null, typeof(NodeIPRanges)));
 
          Add(results, unencryptedLogons.Count == 0, SecurityLevel.Critical, "Encrypted logon",

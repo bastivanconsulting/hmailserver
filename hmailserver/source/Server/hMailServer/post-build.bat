@@ -40,6 +40,9 @@ if errorlevel 1 exit /b 1
 xcopy /F /Y "%HMS_LIBS%\libmariadb-3.4.11\build64\libmariadb\RelWithDebInfo\libmariadb.dll" "%OUT_DIR%"
 if errorlevel 1 exit /b 1
 
+xcopy /F /Y "%HMS_LIBS%\curl-8.24.0\out64\bin\libcurl.dll" "%OUT_DIR%"
+if errorlevel 1 exit /b 1
+
 REM The backup/restore feature launches this; libraries\build-7zip.ps1 fetches it.
 xcopy /F /Y "%HMS_LIBS%\7zip-26.05\7za.exe" "%OUT_DIR%"
 if errorlevel 1 exit /b 1

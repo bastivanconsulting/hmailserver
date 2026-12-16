@@ -5,6 +5,13 @@
 
 #include "ServiceManager.h"
 
+#include "../Certificates/AcmeClient.h"
+
+#include <http.h>
+#include <sddl.h>
+
+#pragma comment(lib, "httpapi.lib")
+
 
 #ifdef _DEBUG
 #define DEBUG_NEW new(_NORMAL_BLOCK, __FILE__, __LINE__)
@@ -103,9 +110,86 @@ namespace HM
 
       }
 
-      
+      RestartAfterFailure_(hSCManager, ServiceName);
+
+      // Also for existing services, which may have been installed before this was needed.
+      ReserveChallengeUrl_(ServiceName);
 
       return true;
+   }
+
+   void
+   ServiceManager::RemoveChallengeUrl_()
+   {
+      HTTPAPI_VERSION version = HTTPAPI_VERSION_2;
+      if (HttpInitialize(version, HTTP_INITIALIZE_CONFIG, nullptr) != NO_ERROR)
+         return;
+
+      std::wstring url = String(AcmeClient::DefaultChallengeUrl).c_str();
+
+      HTTP_SERVICE_CONFIG_URLACL_SET reservation = {};
+      reservation.KeyDesc.pUrlPrefix = &url[0];
+      HttpDeleteServiceConfiguration(nullptr, HttpServiceConfigUrlAclInfo, &reservation, sizeof(reservation), nullptr);
+
+      HttpTerminate(HTTP_INITIALIZE_CONFIG, nullptr);
+   }
+
+   void
+   ServiceManager::ReserveChallengeUrl_(const String &ServiceName)
+   //---------------------------------------------------------------------------//
+   // DESCRIPTION:
+   // Lets the service answer Let's Encrypt on port 80. Only administrators may do
+   // that otherwise, and the service normally runs as its own virtual account.
+   //---------------------------------------------------------------------------//
+   {
+      const String sAccountName = _T("NT SERVICE\\") + ServiceName;
+
+      BYTE sid[SECURITY_MAX_SID_SIZE];
+      DWORD sid_size = sizeof(sid);
+      TCHAR domain[256];
+      DWORD domain_size = 256;
+      SID_NAME_USE use;
+      LPTSTR sid_text = nullptr;
+
+      if (!LookupAccountName(NULL, sAccountName, sid, &sid_size, domain, &domain_size, &use) || !ConvertSidToStringSid(sid, &sid_text))
+      {
+         String sErrorMessage;
+         sErrorMessage.Format(_T("The account %s was not found. (%d)"), sAccountName.c_str(), GetLastError());
+
+         ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5722, "ServiceManager::ReserveChallengeUrl_", sErrorMessage);
+         return;
+      }
+
+      // GX is the right to listen on the address.
+      std::wstring permissions = std::wstring(L"D:(A;;GX;;;") + sid_text + L")(A;;GX;;;SY)(A;;GX;;;BA)";
+      LocalFree(sid_text);
+
+      // A reservation can't be changed, only removed and added again.
+      RemoveChallengeUrl_();
+
+      HTTPAPI_VERSION version = HTTPAPI_VERSION_2;
+      ULONG result = HttpInitialize(version, HTTP_INITIALIZE_CONFIG, nullptr);
+
+      if (result == NO_ERROR)
+      {
+         std::wstring url = String(AcmeClient::DefaultChallengeUrl).c_str();
+
+         HTTP_SERVICE_CONFIG_URLACL_SET reservation = {};
+         reservation.KeyDesc.pUrlPrefix = &url[0];
+         reservation.ParamDesc.pStringSecurityDescriptor = &permissions[0];
+
+         result = HttpSetServiceConfiguration(nullptr, HttpServiceConfigUrlAclInfo, &reservation, sizeof(reservation), nullptr);
+
+         HttpTerminate(HTTP_INITIALIZE_CONFIG, nullptr);
+      }
+
+      if (result != NO_ERROR)
+      {
+         String sErrorMessage;
+         sErrorMessage.Format(_T("The address for Let's Encrypt could not be reserved. (%d)"), result);
+
+         ErrorManager::Instance()->ReportError(ErrorManager::Medium, 5723, "ServiceManager::ReserveChallengeUrl_", sErrorMessage);
+      }
    }
 
    bool
@@ -210,6 +294,34 @@ namespace HM
    }
 
    void
+   ServiceManager::RestartAfterFailure_(SC_HANDLE hSCManager, const String &ServiceName)
+   //---------------------------------------------------------------------------//
+   // DESCRIPTION:
+   // Lets Windows start the service again if it ends unexpectedly. Nothing is changed
+   // if the administrator has already chosen what should happen.
+   //---------------------------------------------------------------------------//
+   {
+      ServiceHandle hService(OpenService(hSCManager, ServiceName, SERVICE_QUERY_CONFIG | SERVICE_CHANGE_CONFIG | SERVICE_START));
+      if (hService == NULL)
+         return;
+
+      BYTE buffer[8192] = {};
+      DWORD size = 0;
+      if (!QueryServiceConfig2(hService, SERVICE_CONFIG_FAILURE_ACTIONS, buffer, sizeof(buffer), &size) ||
+          reinterpret_cast<SERVICE_FAILURE_ACTIONS *>(buffer)->cActions > 0)
+         return;
+
+      SC_ACTION restart = {SC_ACTION_RESTART, 10 * 1000};
+
+      SERVICE_FAILURE_ACTIONS actions = {};
+      actions.dwResetPeriod = 24 * 60 * 60;
+      actions.cActions = 1;
+      actions.lpsaActions = &restart;
+
+      ChangeServiceConfig2(hService, SERVICE_CONFIG_FAILURE_ACTIONS, &actions);
+   }
+
+   void
    ServiceManager::MakeDependentOn(const String &ServiceName)
    //---------------------------------------------------------------------------//
    // DESCRIPTION:
@@ -278,6 +390,8 @@ namespace HM
       }
 
       DeleteService(hService);
+
+      RemoveChallengeUrl_();
 
 
       return 0;

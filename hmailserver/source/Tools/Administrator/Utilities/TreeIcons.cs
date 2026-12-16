@@ -56,6 +56,7 @@ namespace hMailServer.Administrator.Utilities
          {typeof(NodeGroup), new Glyph('\uE902', ItemColor)},
 
          {typeof(NodeSecurityCheck), new Glyph('\uE9D5', Theme.Blue)},
+         {typeof(NodeServerCheck), new Glyph('\uE774', Theme.Blue)},
          {typeof(NodeAntiSpam), new Glyph('\uE71C', Theme.Blue)},
          {typeof(NodeDNSBlackLists), new Glyph('\uE8F8', BlockColor)},
          {typeof(NodeDNSBlackList), new Glyph('\uE8F8', ItemColor)},
@@ -85,6 +86,7 @@ namespace hMailServer.Administrator.Utilities
          {typeof(NodeTCPIPPort), new Glyph('\uE839', ItemColor)},
 
          {typeof(NodeBackup), new Glyph('\uE74E', Theme.Blue)},
+         {typeof(NodeCluster), new Glyph('\uE968', Theme.Blue)},
          {typeof(NodeMXQuery), new Glyph('\uE721', Theme.Blue)},
          {typeof(NodeServerSendout), new Glyph('\uE789', Theme.Blue)},
          {typeof(NodeDiagnostics), new Glyph('\uE95E', Theme.Blue)},

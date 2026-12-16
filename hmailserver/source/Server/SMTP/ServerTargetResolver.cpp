@@ -267,6 +267,9 @@ namespace HM
             relay->GetConnectionSecurity()));
       }
 
+      for (std::shared_ptr<ServerInfo> relay : relays_)
+         relay->SetIsRelay(true);
+
       return relays_;
    }
 

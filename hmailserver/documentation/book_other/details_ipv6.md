@@ -14,7 +14,7 @@ hMailServer supports both IPv4 and IPv6. Most email servers on the Internet are
 
 IPv6 support will be automatically enabled in hMailServer if it is enabled in the operating system. If you enable IPv6 in the operating system, you will need to restart the hMailServer service for hMailServer to become fully IPv6-aware.
 
-In all dialogs in Administrator and WebAdmin where you can enter IP addresses, you can enter both IPv4 and IPv6 addresses. The underlying database storage can store both IPv4 and IPv6-addresses.
+In all dialogs in Administrator where you can enter IP addresses, you can enter both IPv4 and IPv6 addresses. The underlying database storage can store both IPv4 and IPv6-addresses.
 
 As an example, if you want to relay all outgoing email to a server in your network, you can specify one of the three values in the SMTP relay settings:
 
@@ -50,6 +50,6 @@ In the IP range, choose the same settings as in the already existing Internet I
 
 ### Limitations
 
-The communication protocols used between Administrator / WebAdmin and hMailServer varies depending on your operating system configuration. Microsoft Windows 2003 supports DCOM over IPv6. Earlier versions of Windows may not support DCOM over IPv6. This is not really a limitation in hMailServer but limitations in the Windows operating system support for DCOM.
+The communication protocols used between Administrator and hMailServer varies depending on your operating system configuration. Microsoft Windows 2003 supports DCOM over IPv6. Earlier versions of Windows may not support DCOM over IPv6. This is not really a limitation in hMailServer but limitations in the Windows operating system support for DCOM.
 
  

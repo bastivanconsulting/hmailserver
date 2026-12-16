@@ -12,8 +12,6 @@
 
         Server\Common\Application\Version.h   the version the server reports and the
                                               numeric version in its resources
-        WebAdmin\include_versioncheck.php     the version WebAdmin refuses to run against
-                                              anything else (it is generated, not committed)
         installation\section_setup_64.iss     the version Inno Setup stamps into the
                                               installer, and the installer's file name
         Tools\*\Properties\AssemblyInfo.cs    the product and file version of the shipped tools
@@ -69,7 +67,6 @@ function Write-TextFile([string] $Path, [string] $Content) {
 }
 
 $versionFile = Join-Path $RepoRoot "hmailserver\source\Server\Common\Application\Version.h"
-$phpFile = Join-Path $RepoRoot "hmailserver\source\WebAdmin\include_versioncheck.php"
 $setupFile = Join-Path $RepoRoot "hmailserver\installation\section_setup_64.iss"
 
 foreach ($file in @($versionFile, $setupFile)) {
@@ -109,13 +106,6 @@ foreach ($tool in @('Administrator', 'DBSetup', 'DBSetupQuick', 'DBUpdater', 'Da
     # The files are committed with a BOM, which the encoding keeps.
     [System.IO.File]::WriteAllText($assemblyInfo, $content, (New-Object System.Text.UTF8Encoding($true)))
 }
-
-Write-Host "Writing the PHP version info to $phpFile"
-Write-TextFile $phpFile @"
-<?php
-define('REQUIRED_VERSION', '$Version-B$Build');
-?>
-"@
 
 Write-Host "Writing the install version and output name to $setupFile"
 $settings = [ordered]@{

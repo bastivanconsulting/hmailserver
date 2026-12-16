@@ -152,8 +152,13 @@ namespace HM
 
       std::shared_ptr<boost::asio::ssl::context> context = std::make_shared<boost::asio::ssl::context>(boost::asio::ssl::context::tls);
 
+      // The settings may have been read again since the server was started.
+      std::shared_ptr<SSLCertificate> certificate;
+      if (certificate_)
+         certificate = Configuration::Instance()->GetSSLCertificates()->GetItemByDBID(certificate_->GetID());
+
       // The current certificate stays in use if the new one can't be loaded.
-      if (!SslContextInitializer::InitServer(*context, certificate_, ipaddress_.ToString(), port_))
+      if (!certificate || !SslContextInitializer::InitServer(*context, certificate, ipaddress_.ToString(), port_))
          return;
 
       boost::lock_guard<boost::mutex> guard(context_mutex_);

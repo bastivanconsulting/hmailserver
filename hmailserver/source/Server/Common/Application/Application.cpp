@@ -50,6 +50,9 @@
 #include "../Persistence/PersistentDomain.h"
 #include "RemoveExpiredRecords.h"
 #include "../Certificates/CertificateRenewalTask.h"
+#include "../Cluster/ClusterManager.h"
+#include "../Diagnostics/ServerCheck.h"
+#include "AutomaticBackupTask.h"
 
 #ifdef _DEBUG
 #define DEBUG_NEW new(_NORMAL_BLOCK, __FILE__, __LINE__)
@@ -290,6 +293,30 @@ namespace HM
    bool
    Application::StartServers()
    {
+      if (ClusterManager::GetIsEnabled())
+         return ClusterManager::Instance()->Start();
+
+      return StartServersNow();
+   }
+
+   void
+   Application::StopServers()
+   {
+      StopServers_(true);
+   }
+
+   void
+   Application::StopServers_(bool release_lease)
+   {
+      if (ClusterManager::Instance()->GetIsRunning())
+         ClusterManager::Instance()->Stop(release_lease);
+      else
+         StopServersNow();
+   }
+
+   bool
+   Application::StartServersNow()
+   {
       LOG_APPLICATION("Starting servers...")
 
       if (ServerStatus::Instance()->GetState() != ServerStatus::StateStopped)
@@ -302,7 +329,7 @@ namespace HM
 
       SpamProtection::Instance()->Load();
 
-      io_service_ = std::shared_ptr<IOService>(new IOService);
+      std::atomic_store(&io_service_, std::shared_ptr<IOService>(new IOService));
       io_service_->Initialize();
       RegisterSessionTypes_();
 
@@ -395,10 +422,19 @@ namespace HM
       certificateRenewalTask->SetMinutesBetweenRun(6 * 60);
       scheduler_->ScheduleTask(certificateRenewalTask);
 
+      std::shared_ptr<AutomaticBackupTask> automaticBackupTask = std::shared_ptr<AutomaticBackupTask>(new AutomaticBackupTask);
+      automaticBackupTask->SetReoccurance(ScheduledTask::RunInfinitely);
+      automaticBackupTask->SetMinutesBetweenRun(1);
+      scheduler_->ScheduleTask(automaticBackupTask);
+
+      std::shared_ptr<ServerCheck::Task> serverCheckTask = std::shared_ptr<ServerCheck::Task>(new ServerCheck::Task);
+      serverCheckTask->SetReoccurance(ScheduledTask::RunInfinitely);
+      serverCheckTask->SetMinutesBetweenRun(1);
+      scheduler_->ScheduleTask(serverCheckTask);
    }
 
    void 
-   Application::StopServers()
+   Application::StopServersNow()
    {
       LOG_APPLICATION("Stopping servers...")
 
@@ -420,7 +456,7 @@ namespace HM
 
       // Deinitialize servers
       LOG_DEBUG("Application::StopServers() - Destructing IOCP");
-      if (io_service_) io_service_.reset();
+      std::atomic_store(&io_service_, std::shared_ptr<IOService>());
       LOG_DEBUG("Application::StopServers() - Destructing DeliveryManager");
       if (smtp_delivery_manager_) smtp_delivery_manager_.reset();
       LOG_DEBUG("Application::StopServers() - Destructing FetchManager");
@@ -443,7 +479,8 @@ namespace HM
    String
    Application::Reinitialize()
    {
-      StopServers();
+      // This server remains the active one of the cluster, since it's only a moment.
+      StopServers_(false);
       ExitInstance();
 
       String sErrorMessage;
